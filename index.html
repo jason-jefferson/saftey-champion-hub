@@ -42,9 +42,14 @@
   <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm">
     <div class="max-w-3xl mx-auto px-3 sm:px-4 pt-3 pb-2.5 space-y-2.5">
 
-      <!-- Top Title Row, Cloud Sync Status Pill & Stow Action Buttons -->
+      <!-- Top Title Row, Hamburger Menu, Cloud Sync Status Pill & Stow Action Buttons -->
       <div class="flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2.5 min-w-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <button id="btn-menu-toggle" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="hub-menu-drawer" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 border border-slate-200 flex items-center justify-center shrink-0 transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+            </svg>
+          </button>
           <div class="w-9 h-9 rounded-xl bg-slate-900 text-amber-400 flex items-center justify-center shrink-0 shadow-sm">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
@@ -86,24 +91,6 @@
           </button>
         </div>
       </div>
-
-      <!-- UNIFIED HUB TAB SWITCHER -->
-      <nav class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200 overflow-x-auto no-scrollbar" aria-label="Safety Hub Sections">
-        <button type="button" data-hub-tab="tab-stow" class="hub-tab-btn flex-1 min-w-[115px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold transition active:scale-95 bg-slate-900 text-white shadow-sm">
-          <span>Stow &amp; Jiffy</span>
-          <span id="tab-badge-stow" class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-400 text-slate-950">0%</span>
-        </button>
-
-        <button type="button" data-hub-tab="tab-shoutouts" class="hub-tab-btn flex-1 min-w-[115px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold transition active:scale-95 text-slate-600 hover:bg-slate-200/70">
-          <span>Shoutouts</span>
-          <span id="tab-badge-shoutouts" class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-slate-200 text-slate-700">0</span>
-        </button>
-
-        <button type="button" data-hub-tab="tab-ppe" class="hub-tab-btn flex-1 min-w-[115px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold transition active:scale-95 text-slate-600 hover:bg-slate-200/70">
-          <span>Jacket PPE</span>
-          <span id="tab-badge-ppe" class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-slate-200 text-slate-700">0</span>
-        </button>
-      </nav>
 
       <!-- STOW-ONLY STICKY DASHBOARD & FILTERS -->
       <div id="stow-header-controls" class="space-y-2.5">
@@ -192,10 +179,10 @@
           <span id="so-phase-badge" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-200">Auto Phase</span>
         </div>
 
-        <div>
+        <div class="relative">
           <label for="so-associate" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Associate Login or Name</label>
-          <input type="text" id="so-associate" list="associate-suggestions" autocomplete="off" placeholder="e.g., jdoe or Jordan D." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900" />
-          <datalist id="associate-suggestions"></datalist>
+          <input type="text" id="so-associate" autocomplete="off" placeholder="Search directory or enter login/name (e.g., jdoe)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900" />
+          <div id="so-associate-dropdown" class="hidden absolute left-0 right-0 top-full mt-1 z-30 bg-white rounded-xl border border-slate-200 shadow-lg max-h-56 overflow-y-auto divide-y divide-slate-100"></div>
         </div>
 
         <div>
@@ -325,9 +312,10 @@
 
         <!-- Associate Login + Optional Tag # -->
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-          <div class="sm:col-span-2">
+          <div class="sm:col-span-2 relative">
             <label for="ppe-associate" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Associate Login or Name</label>
-            <input type="text" id="ppe-associate" list="associate-suggestions" autocomplete="off" placeholder="Scan badge or type login (e.g., jdoe)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900" />
+            <input type="text" id="ppe-associate" autocomplete="off" placeholder="Search directory, scan badge, or type login (e.g., jdoe)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900" />
+            <div id="ppe-associate-dropdown" class="hidden absolute left-0 right-0 top-full mt-1 z-30 bg-white rounded-xl border border-slate-200 shadow-lg max-h-56 overflow-y-auto divide-y divide-slate-100"></div>
           </div>
           <div>
             <label for="ppe-tag" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Tag / Asset # (Opt.)</label>
@@ -396,7 +384,156 @@
 
     </section>
 
+    <!-- =================================================================== -->
+    <!-- TAB 4: ASSOCIATE DIRECTORY (NAMES & IDS)                            -->
+    <!-- =================================================================== -->
+    <section id="tab-associates" class="hub-panel hidden space-y-3.5">
+
+      <!-- ADD / EDIT ASSOCIATE CARD -->
+      <div class="rounded-2xl bg-white border border-slate-200 shadow-sm p-4 space-y-3.5">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 id="assoc-form-title" class="text-sm sm:text-base font-extrabold text-slate-900">Add Associate</h2>
+            <p class="text-[11px] text-slate-500 font-medium">Log names &amp; IDs for instant search in Shoutouts and Jacket PPE</p>
+          </div>
+          <button id="btn-cancel-edit-associate" type="button" class="hidden px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 active:scale-95 transition">Cancel Edit</button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label for="assoc-name" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Associate Name</label>
+            <input type="text" id="assoc-name" autocomplete="off" placeholder="e.g., Jordan Davis" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900" />
+          </div>
+          <div>
+            <label for="assoc-login" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Login / Badge ID</label>
+            <input type="text" id="assoc-login" autocomplete="off" placeholder="e.g., jdavis or 104829" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900" />
+          </div>
+        </div>
+
+        <p class="text-[11px] text-slate-500 leading-snug">Enter a name, login/ID, or both. Any new entry logged in Shoutouts or Jacket PPE is automatically added here.</p>
+
+        <button id="btn-save-associate" type="button" class="w-full min-h-[46px] px-4 py-3 rounded-xl text-sm font-extrabold text-white bg-slate-900 hover:bg-slate-800 active:scale-[0.99] shadow-sm transition">
+          + Add to Directory
+        </button>
+      </div>
+
+      <!-- ASSOCIATE DIRECTORY LIST & QUICK SEARCH -->
+      <div class="rounded-2xl bg-white border border-slate-200 shadow-sm overflow-hidden">
+        <div class="bg-slate-800 text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-extrabold">Associate Directory</h3>
+            <p class="text-[11px] text-slate-300 font-medium">
+              <span id="assoc-total-count">0</span> associates saved<span id="assoc-incomplete-summary" class="hidden text-amber-300 font-bold"> &bull; <span id="assoc-incomplete-count">0</span> incomplete</span>
+            </p>
+          </div>
+          <button id="btn-import-associates" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-400 text-slate-950 hover:bg-amber-300 active:scale-95 transition">
+            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+            </svg>
+            <span id="btn-import-associates-label">Import from Logs</span>
+          </button>
+        </div>
+
+        <div class="p-3 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+          <div class="relative flex-1">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+            </svg>
+            <input type="text" id="assoc-search" autocomplete="off" placeholder="Quick search by name or login/ID..." class="w-full pl-9 pr-9 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900" />
+            <button id="btn-clear-assoc-search" type="button" aria-label="Clear search" class="hidden absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
+          </div>
+          <button id="btn-assoc-incomplete-only" type="button" aria-pressed="false" class="shrink-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition active:scale-95 bg-white text-slate-700 border-slate-300 hover:bg-slate-100">
+            <svg class="w-3.5 h-3.5 text-amber-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+            </svg>
+            <span>Incomplete Only</span>
+            <span id="assoc-incomplete-filter-count" class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-100 text-amber-900">0</span>
+          </button>
+        </div>
+
+        <div id="assoc-list" class="divide-y divide-slate-100"></div>
+        <div id="assoc-empty-state" class="p-8 text-center">
+          <p id="assoc-empty-title" class="text-xs sm:text-sm font-bold text-slate-700">No associates logged yet.</p>
+          <p id="assoc-empty-sub" class="text-xs text-slate-500 mt-1">Add associates above, or log a Shoutout / PPE checkout to build your directory automatically.</p>
+        </div>
+      </div>
+
+    </section>
+
   </main>
+
+  <!-- ===================================================================== -->
+  <!-- HAMBURGER NAVIGATION DRAWER                                           -->
+  <!-- ===================================================================== -->
+  <div id="hub-menu-overlay" class="fixed inset-0 z-50 hidden" aria-hidden="true">
+    <div id="hub-menu-backdrop" class="absolute inset-0 bg-slate-900/50 backdrop-blur-[2px] opacity-0 transition-opacity duration-200"></div>
+    <aside id="hub-menu-drawer" class="relative z-10 w-72 max-w-[82vw] h-full bg-white shadow-2xl border-r border-slate-200 flex flex-col -translate-x-full transition-transform duration-200 ease-out" role="dialog" aria-modal="true" aria-label="Navigation menu">
+      <div class="px-4 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-8 h-8 rounded-xl bg-slate-900 text-amber-400 flex items-center justify-center shrink-0 shadow-sm">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <p class="text-sm font-extrabold text-slate-900 leading-tight truncate">Safety Champion Hub</p>
+            <p class="text-[11px] text-slate-500 font-medium truncate">Navigation</p>
+          </div>
+        </div>
+        <button id="btn-menu-close" type="button" aria-label="Close navigation menu" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 active:scale-95 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <nav class="p-3 space-y-1.5 flex-1 overflow-y-auto" aria-label="Safety Hub Sections">
+        <p class="px-2.5 pt-1 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">Sections</p>
+
+        <button type="button" data-hub-tab="tab-stow" aria-current="page" class="hub-tab-btn w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-left text-xs font-bold transition active:scale-[0.98] bg-slate-900 text-white shadow-sm">
+          <span class="flex items-center gap-2.5 min-w-0">
+            <svg class="w-4 h-4 shrink-0 opacity-85" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <span class="truncate">Stow &amp; Jiffy</span>
+          </span>
+          <span id="tab-badge-stow" class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-400 text-slate-950 shrink-0">0%</span>
+        </button>
+
+        <button type="button" data-hub-tab="tab-shoutouts" class="hub-tab-btn w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-left text-xs font-bold transition active:scale-[0.98] text-slate-700 hover:bg-slate-100">
+          <span class="flex items-center gap-2.5 min-w-0">
+            <svg class="w-4 h-4 shrink-0 opacity-85" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.563.563 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z" />
+            </svg>
+            <span class="truncate">Shoutouts</span>
+          </span>
+          <span id="tab-badge-shoutouts" class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-slate-200 text-slate-700 shrink-0">0</span>
+        </button>
+
+        <button type="button" data-hub-tab="tab-ppe" class="hub-tab-btn w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-left text-xs font-bold transition active:scale-[0.98] text-slate-700 hover:bg-slate-100">
+          <span class="flex items-center gap-2.5 min-w-0">
+            <svg class="w-4 h-4 shrink-0 opacity-85" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5V6a3.75 3.75 0 10-7.5 0v4.5m11.356-1.993l1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 01-1.12-1.243l1.264-12A1.125 1.125 0 015.513 7.5h12.974c.576 0 1.059.435 1.119 1.007z" />
+            </svg>
+            <span class="truncate">Jacket PPE</span>
+          </span>
+          <span id="tab-badge-ppe" class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-slate-200 text-slate-700 shrink-0">0</span>
+        </button>
+
+        <button type="button" data-hub-tab="tab-associates" class="hub-tab-btn w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-left text-xs font-bold transition active:scale-[0.98] text-slate-700 hover:bg-slate-100">
+          <span class="flex items-center gap-2.5 min-w-0">
+            <svg class="w-4 h-4 shrink-0 opacity-85" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z" />
+            </svg>
+            <span class="truncate">Associates</span>
+          </span>
+          <span id="tab-badge-associates" class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-slate-200 text-slate-700 shrink-0">0</span>
+        </button>
+      </nav>
+    </aside>
+  </div>
 
   <!-- ===================================================================== -->
   <!-- RESET SHIFT CONFIRMATION MODAL                                        -->
