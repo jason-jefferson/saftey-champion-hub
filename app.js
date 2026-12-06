@@ -1010,7 +1010,7 @@ elBtnPpeCopy.addEventListener('click', async () => {
 
   const text = lines.join('\n');
   const copied = await copyTextToClipboard(text);
-  if (copied) showToast('PPE summary copied for Slack/Chime!', false);
+  if (copied) showToast('PPE summary copied for Slack!', false);
   else openSummaryModal(text);
 });
 
@@ -1125,7 +1125,7 @@ async function handleShoutoutCopy(mode) {
     text = `WHS Positive Safety Engagements — ${dateStr} (Total: ${state.recognitions.length})\n• ${breakdown}\n• Associates Recognized: ${names}`;
   }
   const copied = await copyTextToClipboard(text);
-  if (copied) showToast(`Copied ${mode === 'slack' ? 'Slack/Chime' : 'WHS'} shoutouts!`, false);
+  if (copied) showToast(`Copied ${mode === 'slack' ? 'Slack' : 'WHS'} shoutouts!`, false);
   else openSummaryModal(text);
 }
 
@@ -1363,7 +1363,7 @@ elBtnConfirmReset.addEventListener('click', () => {
 });
 elBtnCopySummary.addEventListener('click', async () => {
   const text = generateShiftSummary();
-  if (await copyTextToClipboard(text)) showToast('Shift summary copied for Slack/Chime!', false);
+  if (await copyTextToClipboard(text)) showToast('Shift summary copied for Slack!', false);
   else openSummaryModal(text);
 });
 elBtnSelectSummary.addEventListener('click', () => { elSummaryTextarea.focus(); elSummaryTextarea.select(); });
