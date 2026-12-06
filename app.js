@@ -3,6 +3,7 @@ import {
   getFirestore,
   doc,
   collection,
+  getDocs,
   addDoc,
   updateDoc,
   deleteDoc,
@@ -47,6 +48,7 @@ const DEFAULT_PPE_INVENTORY = {
 };
 
 const STORAGE_KEY = 'safety_champion_stow_cart_tracker_v1';
+const ASSOCIATES_STORAGE_KEY = 'safety_champion_associates_v1';
 
 CLUSTERS.forEach((cluster) => {
   cluster.aisles = [];
@@ -72,7 +74,9 @@ let state = {
   activeCluster: 'ALL',
   missingOnly: false,
   recognitions: [],
-  knownAssociates: [],
+  associates: [],
+  editingAssociateId: null,
+  assocIncompleteOnly: false,
   ppeInventory: JSON.parse(JSON.stringify(DEFAULT_PPE_INVENTORY)),
   ppeCheckouts: [],
   selectedPpeType: 'cold',
@@ -88,6 +92,8 @@ let shiftDocRef = null;
 let recognitionsColRef = null;
 let ppeInvDocRef = null;
 let ppeCheckoutsColRef = null;
+let associatesColRef = null;
+let associatesCloudEnabled = false;
 let pendingWrites = 0;
 
 // -----------------------------------------------------------------------
@@ -104,7 +110,12 @@ const elStowHeaderControls = document.getElementById('stow-header-controls');
 const elTabBadgeStow = document.getElementById('tab-badge-stow');
 const elTabBadgeShoutouts = document.getElementById('tab-badge-shoutouts');
 const elTabBadgePpe = document.getElementById('tab-badge-ppe');
-const elAssociateSuggestions = document.getElementById('associate-suggestions');
+const elTabBadgeAssociates = document.getElementById('tab-badge-associates');
+const elBtnMenuToggle = document.getElementById('btn-menu-toggle');
+const elBtnMenuClose = document.getElementById('btn-menu-close');
+const elHubMenuOverlay = document.getElementById('hub-menu-overlay');
+const elHubMenuBackdrop = document.getElementById('hub-menu-backdrop');
+const elHubMenuDrawer = document.getElementById('hub-menu-drawer');
 
 // Stow DOM
 const elStatCompliant = document.getElementById('stat-compliant');
@@ -128,6 +139,7 @@ const elBtnResetShift = document.getElementById('btn-reset-shift');
 
 // Shoutouts DOM
 const elSoAssociate = document.getElementById('so-associate');
+const elSoAssociateDropdown = document.getElementById('so-associate-dropdown');
 const elSoBehaviorChips = document.getElementById('so-behavior-chips');
 const elSoZone = document.getElementById('so-zone');
 const elSoPhase = document.getElementById('so-phase');
@@ -152,6 +164,7 @@ const elPpeFollowupCount = document.getElementById('ppe-followup-count');
 const elPpeFollowupList = document.getElementById('ppe-followup-list');
 const elPpeRepeatWarning = document.getElementById('ppe-repeat-warning');
 const elPpeAssociate = document.getElementById('ppe-associate');
+const elPpeAssociateDropdown = document.getElementById('ppe-associate-dropdown');
 const elPpeTag = document.getElementById('ppe-tag');
 const elPpeSizePills = document.getElementById('ppe-size-pills');
 const elBtnPpeCheckout = document.getElementById('btn-ppe-checkout');
@@ -165,6 +178,26 @@ const elBtnToggleInv = document.getElementById('btn-toggle-inv');
 const elInvChevron = document.getElementById('inv-chevron');
 const elPpeInvPanel = document.getElementById('ppe-inventory-panel');
 const elPpeInvGrid = document.getElementById('ppe-inventory-grid');
+
+// Associates Directory DOM
+const elAssocFormTitle = document.getElementById('assoc-form-title');
+const elAssocName = document.getElementById('assoc-name');
+const elAssocLogin = document.getElementById('assoc-login');
+const elBtnSaveAssociate = document.getElementById('btn-save-associate');
+const elBtnCancelEditAssociate = document.getElementById('btn-cancel-edit-associate');
+const elAssocTotalCount = document.getElementById('assoc-total-count');
+const elAssocIncompleteSummary = document.getElementById('assoc-incomplete-summary');
+const elAssocIncompleteCount = document.getElementById('assoc-incomplete-count');
+const elBtnImportAssociates = document.getElementById('btn-import-associates');
+const elBtnImportAssociatesLabel = document.getElementById('btn-import-associates-label');
+const elAssocSearch = document.getElementById('assoc-search');
+const elBtnClearAssocSearch = document.getElementById('btn-clear-assoc-search');
+const elBtnAssocIncompleteOnly = document.getElementById('btn-assoc-incomplete-only');
+const elAssocIncompleteFilterCount = document.getElementById('assoc-incomplete-filter-count');
+const elAssocList = document.getElementById('assoc-list');
+const elAssocEmptyState = document.getElementById('assoc-empty-state');
+const elAssocEmptyTitle = document.getElementById('assoc-empty-title');
+const elAssocEmptySub = document.getElementById('assoc-empty-sub');
 
 // Modals & Toast DOM
 const elResetModal = document.getElementById('reset-modal');
@@ -202,10 +235,180 @@ function syncAutoPhaseUI() {
   elSoPhaseBadge.textContent = phase;
 }
 
-function refreshAssociateAutocomplete() {
-  const names = new Set(state.knownAssociates);
-  state.ppeCheckouts.forEach((c) => { if (c.associate) names.add(c.associate); });
-  elAssociateSuggestions.innerHTML = [...names].sort().map((n) => `<option value="${n}"></option>`).join('');
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatAssociateLabel(assoc) {
+  const name = (assoc && assoc.name ? assoc.name : '').trim();
+  const login = (assoc && assoc.login ? assoc.login : '').trim();
+  if (name && login) return `${name} (${login})`;
+  return name || login;
+}
+
+function sortAssociatesList(list) {
+  return [...list].sort((a, b) => {
+    const ka = (a.name || a.login || '').toLowerCase();
+    const kb = (b.name || b.login || '').toLowerCase();
+    return ka.localeCompare(kb);
+  });
+}
+
+function parseAssociateInput(raw) {
+  const clean = (raw || '').trim();
+  if (!clean) return { name: '', login: '' };
+  const parenMatch = clean.match(/^(.+?)\s*\(([^)]+)\)$/);
+  if (parenMatch) {
+    return { name: parenMatch[1].trim(), login: parenMatch[2].trim() };
+  }
+  if (/\s/.test(clean)) {
+    return { name: clean, login: '' };
+  }
+  return { name: '', login: clean };
+}
+
+function findAssociateMatch(raw) {
+  const clean = (raw || '').trim().toLowerCase();
+  if (!clean) return null;
+  const parsed = parseAssociateInput(raw);
+  const pName = parsed.name.toLowerCase();
+  const pLogin = parsed.login.toLowerCase();
+
+  return state.associates.find((a) => {
+    const aName = (a.name || '').trim().toLowerCase();
+    const aLogin = (a.login || '').trim().toLowerCase();
+    const aLabel = formatAssociateLabel(a).toLowerCase();
+    if (clean === aLabel) return true;
+    if (aLogin && (clean === aLogin || (pLogin && pLogin === aLogin))) return true;
+    if (aName && (clean === aName || (pName && !pLogin && pName === aName))) return true;
+    return false;
+  }) || null;
+}
+
+function loadLocalAssociates() {
+  try {
+    const raw = localStorage.getItem(ASSOCIATES_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        state.associates = sortAssociatesList(parsed);
+      }
+    }
+  } catch (err) {}
+}
+
+function saveLocalAssociates() {
+  try {
+    localStorage.setItem(ASSOCIATES_STORAGE_KEY, JSON.stringify(state.associates));
+  } catch (err) {}
+}
+
+async function createAssociateRecord({ name = '', login = '' }) {
+  const now = new Date().toISOString();
+  const entry = { name: name.trim(), login: login.trim(), createdAt: now, updatedAt: now };
+
+  if (associatesColRef && associatesCloudEnabled) {
+    try {
+      const docRef = await addDoc(associatesColRef, entry);
+      const created = { id: docRef.id, ...entry };
+      if (!state.associates.some((a) => a.id === created.id)) {
+        state.associates = sortAssociatesList([...state.associates, created]);
+        saveLocalAssociates();
+        renderAssociates();
+      }
+      return created;
+    } catch (err) {
+      console.warn('Could not save associate to Firestore, saving locally instead:', err);
+      associatesCloudEnabled = false;
+    }
+  }
+
+  const created = { id: `local-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, ...entry };
+  state.associates = sortAssociatesList([...state.associates, created]);
+  saveLocalAssociates();
+  renderAssociates();
+  return created;
+}
+
+async function updateAssociateRecord(id, { name = '', login = '' }) {
+  const updatedFields = { name: name.trim(), login: login.trim(), updatedAt: new Date().toISOString() };
+  if (db && associatesColRef && associatesCloudEnabled && !String(id).startsWith('local-')) {
+    try {
+      await updateDoc(doc(db, 'associates', id), updatedFields);
+    } catch (err) {
+      console.warn('Could not update associate in Firestore, updating locally:', err);
+      associatesCloudEnabled = false;
+    }
+  }
+  state.associates = sortAssociatesList(
+    state.associates.map((a) => (a.id === id ? { ...a, ...updatedFields } : a))
+  );
+  saveLocalAssociates();
+  renderAssociates();
+}
+
+async function deleteAssociateRecord(id) {
+  if (db && associatesColRef && associatesCloudEnabled && !String(id).startsWith('local-')) {
+    try {
+      await deleteDoc(doc(db, 'associates', id));
+    } catch (err) {
+      console.warn('Could not delete associate from Firestore, removing locally:', err);
+      associatesCloudEnabled = false;
+    }
+  }
+  state.associates = state.associates.filter((a) => a.id !== id);
+  saveLocalAssociates();
+  renderAssociates();
+}
+
+async function ensureAssociateInDirectory(rawInput) {
+  const clean = (rawInput || '').trim();
+  if (!clean) return { label: '', associate: null, added: false };
+  const existing = findAssociateMatch(clean);
+  if (existing) {
+    return { label: formatAssociateLabel(existing), associate: existing, added: false };
+  }
+  const parsed = parseAssociateInput(clean);
+  const created = await createAssociateRecord(parsed);
+  return { label: formatAssociateLabel(created), associate: created, added: true };
+}
+
+let menuCloseTimeout = null;
+
+function openMenu() {
+  if (menuCloseTimeout) {
+    clearTimeout(menuCloseTimeout);
+    menuCloseTimeout = null;
+  }
+  elHubMenuOverlay.classList.remove('hidden');
+  elHubMenuOverlay.setAttribute('aria-hidden', 'false');
+  elBtnMenuToggle.setAttribute('aria-expanded', 'true');
+  document.body.classList.add('overflow-hidden');
+  void elHubMenuDrawer.offsetWidth;
+  elHubMenuBackdrop.classList.remove('opacity-0');
+  elHubMenuBackdrop.classList.add('opacity-100');
+  elHubMenuDrawer.classList.remove('-translate-x-full');
+  elHubMenuDrawer.classList.add('translate-x-0');
+}
+
+function closeMenu() {
+  if (elHubMenuOverlay.classList.contains('hidden')) return;
+  elBtnMenuToggle.setAttribute('aria-expanded', 'false');
+  elHubMenuOverlay.setAttribute('aria-hidden', 'true');
+  elHubMenuBackdrop.classList.remove('opacity-100');
+  elHubMenuBackdrop.classList.add('opacity-0');
+  elHubMenuDrawer.classList.remove('translate-x-0');
+  elHubMenuDrawer.classList.add('-translate-x-full');
+  document.body.classList.remove('overflow-hidden');
+  menuCloseTimeout = setTimeout(() => {
+    elHubMenuOverlay.classList.add('hidden');
+    menuCloseTimeout = null;
+  }, 200);
 }
 
 function switchHubTab(tabId) {
@@ -217,8 +420,10 @@ function switchHubTab(tabId) {
   document.querySelectorAll('.hub-tab-btn').forEach((btn) => {
     const isTarget = btn.getAttribute('data-hub-tab') === tabId;
     btn.className = isTarget
-      ? 'hub-tab-btn flex-1 min-w-[115px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold transition active:scale-95 bg-slate-900 text-white shadow-sm'
-      : 'hub-tab-btn flex-1 min-w-[115px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold transition active:scale-95 text-slate-600 hover:bg-slate-200/70';
+      ? 'hub-tab-btn w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-left text-xs font-bold transition active:scale-[0.98] bg-slate-900 text-white shadow-sm'
+      : 'hub-tab-btn w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-left text-xs font-bold transition active:scale-[0.98] text-slate-700 hover:bg-slate-100';
+    if (isTarget) btn.setAttribute('aria-current', 'page');
+    else btn.removeAttribute('aria-current');
   });
 
   const isStow = tabId === 'tab-stow';
@@ -230,14 +435,27 @@ function switchHubTab(tabId) {
   } else if (tabId === 'tab-shoutouts') {
     elHubSubtitle.textContent = 'Positive Safety Recognition & WHS Engagements';
     syncAutoPhaseUI();
-  } else {
+  } else if (tabId === 'tab-ppe') {
     elHubSubtitle.textContent = 'Cold Weather & Rain Jacket Inventory & Follow-Ups';
     renderPpeAll();
+  } else if (tabId === 'tab-associates') {
+    elHubSubtitle.textContent = 'Associate Names & Login IDs Directory';
+    renderAssociates();
   }
 }
 
+elBtnMenuToggle.addEventListener('click', openMenu);
+elBtnMenuClose.addEventListener('click', closeMenu);
+elHubMenuBackdrop.addEventListener('click', closeMenu);
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeMenu();
+});
+
 document.querySelectorAll('.hub-tab-btn').forEach((btn) => {
-  btn.addEventListener('click', () => switchHubTab(btn.getAttribute('data-hub-tab')));
+  btn.addEventListener('click', () => {
+    switchHubTab(btn.getAttribute('data-hub-tab'));
+    closeMenu();
+  });
 });
 
 function showToast(message, allowUndo = false) {
@@ -365,6 +583,7 @@ function initFirebaseSync() {
     recognitionsColRef = collection(db, 'recognitions');
     ppeInvDocRef = doc(db, 'ppeInventory', 'jackets');
     ppeCheckoutsColRef = collection(db, 'ppeCheckouts');
+    associatesColRef = collection(db, 'associates');
 
     // 1. Stow Tracker Listener
     onSnapshot(shiftDocRef, (snapshot) => {
@@ -377,9 +596,7 @@ function initFirebaseSync() {
     onSnapshot(recognitionsColRef, (snapshot) => {
       const todayKey = getShiftDateKey();
       const allDocs = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-      state.knownAssociates = [...new Set(allDocs.map((d) => d.associate).filter(Boolean))].sort();
       state.recognitions = allDocs.filter((d) => d.shiftDate === todayKey).sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''));
-      refreshAssociateAutocomplete();
       renderShoutouts();
     });
 
@@ -409,13 +626,28 @@ function initFirebaseSync() {
         state.ppeCheckouts = snapshot.docs
           .map((d) => ({ id: d.id, ...d.data() }))
           .sort((a, b) => (b.checkedOutAt || '').localeCompare(a.checkedOutAt || ''));
-        refreshAssociateAutocomplete();
         renderPpeAll();
       },
       (err) => {
         console.error('PPE Checkouts sync error:', err);
         setSyncStatus('error', 'PPE Checkouts blocked — check Firestore rules');
         showToast('PPE Checkouts sync error — check Firestore rules', false);
+      }
+    );
+
+    // 5. Associates Directory Listener
+    onSnapshot(
+      associatesColRef,
+      (snapshot) => {
+        associatesCloudEnabled = true;
+        const cloudDocs = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+        state.associates = sortAssociatesList(cloudDocs);
+        saveLocalAssociates();
+        renderAssociates();
+      },
+      (err) => {
+        console.warn('Associates Firestore listener unavailable, using local directory:', err);
+        associatesCloudEnabled = false;
       }
     );
   } catch (err) {
@@ -441,12 +673,19 @@ function checkRepeatOffender(nameInput) {
     elPpeRepeatWarning.classList.add('hidden');
     return;
   }
+  const aliases = new Set([clean]);
+  const match = findAssociateMatch(nameInput);
+  if (match) {
+    if (match.name) aliases.add(match.name.trim().toLowerCase());
+    if (match.login) aliases.add(match.login.trim().toLowerCase());
+    aliases.add(formatAssociateLabel(match).toLowerCase());
+  }
   const openTasks = state.ppeCheckouts.filter(
-    (c) => c.status === 'followup' && (c.associate || '').toLowerCase() === clean
+    (c) => c.status === 'followup' && aliases.has((c.associate || '').trim().toLowerCase())
   );
   if (openTasks.length > 0) {
     const items = openTasks.map((t) => `${t.type === 'cold' ? 'Cold' : 'Rain'} (${t.size}) from ${t.shiftDate}`).join(', ');
-    elPpeRepeatWarning.textContent = `Heads up: ${nameInput.trim()} still has ${openTasks.length} unreturned jacket(s): ${items}`;
+    elPpeRepeatWarning.textContent = `Heads up: ${match ? formatAssociateLabel(match) : nameInput.trim()} still has ${openTasks.length} unreturned jacket(s): ${items}`;
     elPpeRepeatWarning.classList.remove('hidden');
   } else {
     elPpeRepeatWarning.classList.add('hidden');
@@ -478,8 +717,8 @@ function renderPpeAll() {
 
   // Highlight tab badge in rose if there are open follow-ups
   elTabBadgePpe.className = followUps.length > 0
-    ? 'px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-rose-500 text-white'
-    : 'px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-slate-200 text-slate-700';
+    ? 'px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-rose-500 text-white shrink-0'
+    : 'px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-slate-200 text-slate-700 shrink-0';
 
   // Render Size Pills for selected jacket type
   elPpeSizePills.innerHTML = PPE_SIZES.map((sz) => {
@@ -608,13 +847,15 @@ elPpeSizePills.addEventListener('click', (e) => {
 });
 
 elBtnPpeCheckout.addEventListener('click', async () => {
-  const associate = elPpeAssociate.value.trim();
+  const rawAssociate = elPpeAssociate.value.trim();
   const tag = elPpeTag.value.trim();
-  if (!associate) {
+  if (!rawAssociate) {
     showToast('Enter an associate login or name', false);
     elPpeAssociate.focus();
     return;
   }
+
+  const { label: associate, added } = await ensureAssociateInDirectory(rawAssociate);
 
   const entry = {
     associate,
@@ -631,18 +872,21 @@ elBtnPpeCheckout.addEventListener('click', async () => {
 
   elPpeAssociate.value = '';
   elPpeTag.value = '';
+  elPpeAssociateDropdown.classList.add('hidden');
   elPpeRepeatWarning.classList.add('hidden');
 
+  const addedNote = added ? ' (added to Associates)' : '';
   if (ppeCheckoutsColRef) {
     try {
       await addDoc(ppeCheckoutsColRef, entry);
-      showToast(`Issued ${entry.type === 'cold' ? 'Cold' : 'Rain'} (${entry.size}) to ${associate}`, false);
+      showToast(`Issued ${entry.type === 'cold' ? 'Cold' : 'Rain'} (${entry.size}) to ${associate}${addedNote}`, false);
     } catch (err) {
       showToast('Error saving checkout — check Firestore rules', false);
     }
   } else {
     state.ppeCheckouts.unshift({ id: String(Date.now()), ...entry });
     renderPpeAll();
+    showToast(`Issued ${entry.type === 'cold' ? 'Cold' : 'Rain'} (${entry.size}) to ${associate}${addedNote}`, false);
   }
 });
 
@@ -766,7 +1010,7 @@ elBtnPpeCopy.addEventListener('click', async () => {
 
   const text = lines.join('\n');
   const copied = await copyTextToClipboard(text);
-  if (copied) showToast('PPE summary copied for Slack/Chime!', false);
+  if (copied) showToast('PPE summary copied for Slack!', false);
   else openSummaryModal(text);
 });
 
@@ -821,10 +1065,12 @@ elSoBehaviorChips.addEventListener('click', (e) => {
 });
 
 elBtnSaveShoutout.addEventListener('click', async () => {
-  const associate = elSoAssociate.value.trim();
+  const rawAssociate = elSoAssociate.value.trim();
   const behaviors = Array.from(elSoBehaviorChips.querySelectorAll('.so-chip.selected')).map((c) => c.getAttribute('data-behavior'));
-  if (!associate) { showToast('Enter an associate login or name first', false); return elSoAssociate.focus(); }
+  if (!rawAssociate) { showToast('Enter an associate login or name first', false); return elSoAssociate.focus(); }
   if (behaviors.length === 0) return showToast('Tap at least one safe behavior', false);
+
+  const { label: associate, added } = await ensureAssociateInDirectory(rawAssociate);
 
   const entry = {
     associate, behaviors, zone: elSoZone.value, phase: elSoPhase.value,
@@ -833,18 +1079,21 @@ elBtnSaveShoutout.addEventListener('click', async () => {
 
   elSoAssociate.value = '';
   elSoNote.value = '';
+  elSoAssociateDropdown.classList.add('hidden');
   elSoBehaviorChips.querySelectorAll('.so-chip.selected').forEach((chip) => {
     chip.className = 'so-chip min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 active:scale-95 transition';
   });
 
+  const addedNote = added ? ' (added to Associates)' : '';
   if (recognitionsColRef) {
     try {
       await addDoc(recognitionsColRef, entry);
-      showToast(`Saved shoutout for ${associate}!`, false);
+      showToast(`Saved shoutout for ${associate}${addedNote}`, false);
     } catch (err) { showToast('Error saving recognition to cloud', false); }
   } else {
     state.recognitions.unshift({ id: String(Date.now()), ...entry });
     renderShoutouts();
+    showToast(`Saved shoutout for ${associate}${addedNote}`, false);
   }
 });
 
@@ -876,7 +1125,7 @@ async function handleShoutoutCopy(mode) {
     text = `WHS Positive Safety Engagements — ${dateStr} (Total: ${state.recognitions.length})\n• ${breakdown}\n• Associates Recognized: ${names}`;
   }
   const copied = await copyTextToClipboard(text);
-  if (copied) showToast(`Copied ${mode === 'slack' ? 'Slack/Chime' : 'WHS'} shoutouts!`, false);
+  if (copied) showToast(`Copied ${mode === 'slack' ? 'Slack' : 'WHS'} shoutouts!`, false);
   else openSummaryModal(text);
 }
 
@@ -1114,7 +1363,7 @@ elBtnConfirmReset.addEventListener('click', () => {
 });
 elBtnCopySummary.addEventListener('click', async () => {
   const text = generateShiftSummary();
-  if (await copyTextToClipboard(text)) showToast('Shift summary copied for Slack/Chime!', false);
+  if (await copyTextToClipboard(text)) showToast('Shift summary copied for Slack!', false);
   else openSummaryModal(text);
 });
 elBtnSelectSummary.addEventListener('click', () => { elSummaryTextarea.focus(); elSummaryTextarea.select(); });
@@ -1122,11 +1371,414 @@ elBtnCloseSummary.addEventListener('click', closeSummaryModal);
 elBtnCloseSummaryX.addEventListener('click', closeSummaryModal);
 
 // -----------------------------------------------------------------------
-// 9. INITIALIZATION
+// 9. TAB 4: ASSOCIATES DIRECTORY & QUICK-SEARCH AUTOCOMPLETE
+// -----------------------------------------------------------------------
+function isAssociateIncomplete(assoc) {
+  const hasName = Boolean(assoc && assoc.name && assoc.name.trim());
+  const hasLogin = Boolean(assoc && assoc.login && assoc.login.trim());
+  return !hasName || !hasLogin;
+}
+
+function getAssociateMissingLabel(assoc) {
+  const hasName = Boolean(assoc && assoc.name && assoc.name.trim());
+  const hasLogin = Boolean(assoc && assoc.login && assoc.login.trim());
+  if (!hasName && !hasLogin) return 'Name & ID';
+  if (!hasName) return 'Name';
+  if (!hasLogin) return 'ID';
+  return '';
+}
+
+function resetAssociateForm() {
+  state.editingAssociateId = null;
+  elAssocName.value = '';
+  elAssocLogin.value = '';
+  elAssocFormTitle.textContent = 'Add Associate';
+  elBtnSaveAssociate.textContent = '+ Add to Directory';
+  elBtnCancelEditAssociate.classList.add('hidden');
+}
+
+function renderAssociates() {
+  const total = state.associates.length;
+  const incompleteTotal = state.associates.filter(isAssociateIncomplete).length;
+
+  elTabBadgeAssociates.textContent = total;
+  elAssocTotalCount.textContent = total;
+  elAssocIncompleteCount.textContent = incompleteTotal;
+  elAssocIncompleteSummary.classList.toggle('hidden', incompleteTotal === 0);
+  elAssocIncompleteFilterCount.textContent = incompleteTotal;
+
+  elBtnAssocIncompleteOnly.setAttribute('aria-pressed', String(state.assocIncompleteOnly));
+  elBtnAssocIncompleteOnly.className = state.assocIncompleteOnly
+    ? 'shrink-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition active:scale-95 bg-amber-500 text-slate-950 border-amber-600 shadow-sm'
+    : 'shrink-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition active:scale-95 bg-white text-slate-700 border-slate-300 hover:bg-slate-100';
+  elAssocIncompleteFilterCount.className = state.assocIncompleteOnly
+    ? 'px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-slate-900/15 text-slate-950'
+    : 'px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-100 text-amber-900';
+
+  const query = elAssocSearch.value.trim().toLowerCase();
+  elBtnClearAssocSearch.classList.toggle('hidden', !query);
+
+  const filtered = state.associates.filter((a) => {
+    if (state.assocIncompleteOnly && !isAssociateIncomplete(a)) return false;
+    if (!query) return true;
+    const name = (a.name || '').toLowerCase();
+    const login = (a.login || '').toLowerCase();
+    const label = formatAssociateLabel(a).toLowerCase();
+    return name.includes(query) || login.includes(query) || label.includes(query);
+  });
+
+  if (filtered.length === 0) {
+    elAssocList.innerHTML = '';
+    elAssocEmptyState.classList.remove('hidden');
+    if (state.assocIncompleteOnly && !query && total > 0) {
+      elAssocEmptyTitle.textContent = 'All Associates Complete!';
+      elAssocEmptySub.textContent = 'Every associate in your directory has both a name and a login/ID.';
+    } else if (state.assocIncompleteOnly && query) {
+      elAssocEmptyTitle.textContent = 'No matching incomplete associates.';
+      elAssocEmptySub.textContent = `No incomplete entries match "${elAssocSearch.value.trim()}".`;
+    } else if (query) {
+      elAssocEmptyTitle.textContent = 'No matching associates found.';
+      elAssocEmptySub.textContent = `No entries match "${elAssocSearch.value.trim()}". Try another search or add them above.`;
+    } else {
+      elAssocEmptyTitle.textContent = 'No associates logged yet.';
+      elAssocEmptySub.textContent = 'Add associates above, or log a Shoutout / PPE checkout to build your directory automatically.';
+    }
+    return;
+  }
+
+  elAssocEmptyState.classList.add('hidden');
+  elAssocList.innerHTML = filtered.map((a) => {
+    const primary = a.name || a.login || 'Unnamed';
+    const initial = primary.trim().charAt(0).toUpperCase() || '?';
+    const isEditing = state.editingAssociateId === a.id;
+    const incomplete = isAssociateIncomplete(a);
+    const missingLabel = getAssociateMissingLabel(a);
+
+    const idPill = a.login
+      ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200 font-mono">@${escapeHtml(a.login)}</span>`
+      : '';
+
+    const incompleteBadge = incomplete
+      ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-100 text-amber-900 border border-amber-300"><svg class="w-3 h-3 text-amber-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" /></svg>Incomplete &bull; Needs ${escapeHtml(missingLabel)}</span>`
+      : '';
+
+    const subHint = incomplete
+      ? `<p class="text-[11px] text-amber-800/90 font-medium mt-0.5">More info needed — tap Edit to add ${escapeHtml(missingLabel.toLowerCase())}</p>`
+      : '';
+
+    const rowBg = isEditing
+      ? 'bg-amber-50/90'
+      : (incomplete ? 'bg-amber-50/35 hover:bg-amber-50/70' : 'hover:bg-slate-50/70');
+    const rowBorder = incomplete ? 'border-l-4 border-l-amber-400' : '';
+    const avatarStyle = incomplete
+      ? 'bg-amber-100 text-amber-900 border border-amber-300'
+      : 'bg-slate-900 text-amber-400';
+
+    return `
+      <div class="px-4 py-3 flex items-center justify-between gap-3 ${rowBg} ${rowBorder} transition">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-9 h-9 rounded-xl ${avatarStyle} font-extrabold text-xs flex items-center justify-center shrink-0">
+            ${escapeHtml(initial)}
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="text-sm font-extrabold text-slate-900 truncate">${escapeHtml(primary)}</span>
+              ${idPill}
+              ${incompleteBadge}
+            </div>
+            ${subHint}
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" data-edit-assoc="${escapeHtml(a.id)}" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold ${incomplete ? 'bg-amber-400 text-slate-950 border border-amber-500/50 hover:bg-amber-300' : 'bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200'} active:scale-95 transition">Edit</button>
+          <button type="button" data-delete-assoc="${escapeHtml(a.id)}" aria-label="Remove associate" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 active:scale-95 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+          </button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+async function handleSaveAssociate() {
+  const name = elAssocName.value.trim();
+  const login = elAssocLogin.value.trim();
+  if (!name && !login) {
+    showToast('Enter an associate name, login/ID, or both', false);
+    elAssocName.focus();
+    return;
+  }
+
+  const dup = state.associates.find((a) => {
+    if (state.editingAssociateId && a.id === state.editingAssociateId) return false;
+    const sameLogin = login && a.login && a.login.trim().toLowerCase() === login.toLowerCase();
+    const sameNameOnly = !login && !a.login && name && a.name && a.name.trim().toLowerCase() === name.toLowerCase();
+    return sameLogin || sameNameOnly;
+  });
+
+  if (dup) {
+    showToast(`Already in directory: ${formatAssociateLabel(dup)}`, false);
+    return;
+  }
+
+  if (state.editingAssociateId) {
+    await updateAssociateRecord(state.editingAssociateId, { name, login });
+    showToast(`Updated ${formatAssociateLabel({ name, login })}`, false);
+    resetAssociateForm();
+  } else {
+    const created = await createAssociateRecord({ name, login });
+    showToast(`Added ${formatAssociateLabel(created)} to Associates`, false);
+    resetAssociateForm();
+  }
+}
+
+elBtnSaveAssociate.addEventListener('click', handleSaveAssociate);
+elBtnCancelEditAssociate.addEventListener('click', resetAssociateForm);
+
+elBtnImportAssociates.addEventListener('click', async () => {
+  elBtnImportAssociates.disabled = true;
+  elBtnImportAssociatesLabel.textContent = 'Importing...';
+
+  try {
+    const rawValues = [];
+
+    if (recognitionsColRef) {
+      try {
+        const recSnap = await getDocs(recognitionsColRef);
+        recSnap.forEach((d) => {
+          const val = (d.data().associate || '').trim();
+          if (val) rawValues.push(val);
+        });
+      } catch (err) {
+        console.warn('Could not read recognitions for import:', err);
+      }
+    } else {
+      state.recognitions.forEach((r) => {
+        const val = (r.associate || '').trim();
+        if (val) rawValues.push(val);
+      });
+    }
+
+    if (ppeCheckoutsColRef) {
+      try {
+        const ppeSnap = await getDocs(ppeCheckoutsColRef);
+        ppeSnap.forEach((d) => {
+          const val = (d.data().associate || '').trim();
+          if (val) rawValues.push(val);
+        });
+      } catch (err) {
+        console.warn('Could not read PPE checkouts for import:', err);
+      }
+    } else {
+      state.ppeCheckouts.forEach((c) => {
+        const val = (c.associate || '').trim();
+        if (val) rawValues.push(val);
+      });
+    }
+
+    const seen = new Set();
+    const uniqueValues = [];
+    rawValues.forEach((val) => {
+      const key = val.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        uniqueValues.push(val);
+      }
+    });
+
+    if (uniqueValues.length === 0) {
+      showToast('No associates found in saved logs', false);
+      return;
+    }
+
+    let addedCount = 0;
+    for (const raw of uniqueValues) {
+      if (!findAssociateMatch(raw)) {
+        const parsed = parseAssociateInput(raw);
+        if (parsed.name || parsed.login) {
+          await createAssociateRecord(parsed);
+          addedCount++;
+        }
+      }
+    }
+
+    if (addedCount > 0) {
+      showToast(`Imported ${addedCount} associate${addedCount === 1 ? '' : 's'} from saved logs!`, false);
+    } else {
+      showToast('All associates from saved logs are already in the directory', false);
+    }
+  } finally {
+    elBtnImportAssociates.disabled = false;
+    elBtnImportAssociatesLabel.textContent = 'Import from Logs';
+  }
+});
+[elAssocName, elAssocLogin].forEach((input) => {
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      handleSaveAssociate();
+    }
+  });
+});
+
+elAssocSearch.addEventListener('input', renderAssociates);
+elBtnClearAssocSearch.addEventListener('click', () => {
+  elAssocSearch.value = '';
+  renderAssociates();
+  elAssocSearch.focus();
+});
+elBtnAssocIncompleteOnly.addEventListener('click', () => {
+  state.assocIncompleteOnly = !state.assocIncompleteOnly;
+  renderAssociates();
+});
+
+elAssocList.addEventListener('click', async (e) => {
+  const editBtn = e.target.closest('[data-edit-assoc]');
+  if (editBtn) {
+    const id = editBtn.getAttribute('data-edit-assoc');
+    const assoc = state.associates.find((a) => a.id === id);
+    if (!assoc) return;
+    state.editingAssociateId = id;
+    elAssocName.value = assoc.name || '';
+    elAssocLogin.value = assoc.login || '';
+    elAssocFormTitle.textContent = 'Edit Associate';
+    elBtnSaveAssociate.textContent = 'Save Changes';
+    elBtnCancelEditAssociate.classList.remove('hidden');
+    renderAssociates();
+    if (!assoc.name) elAssocName.focus();
+    else if (!assoc.login) elAssocLogin.focus();
+    else elAssocName.focus();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    return;
+  }
+
+  const delBtn = e.target.closest('[data-delete-assoc]');
+  if (delBtn) {
+    const id = delBtn.getAttribute('data-delete-assoc');
+    const assoc = state.associates.find((a) => a.id === id);
+    if (state.editingAssociateId === id) resetAssociateForm();
+    await deleteAssociateRecord(id);
+    if (assoc) showToast(`Removed ${formatAssociateLabel(assoc)}`, false);
+  }
+});
+
+function setupAssociateAutocomplete(inputEl, dropdownEl, onSelect) {
+  let highlightedIndex = -1;
+  let currentMatches = [];
+
+  function hideDropdown() {
+    dropdownEl.classList.add('hidden');
+    highlightedIndex = -1;
+  }
+
+  function selectValue(val) {
+    inputEl.value = val;
+    hideDropdown();
+    if (onSelect) onSelect(val);
+  }
+
+  function renderDropdown() {
+    const raw = inputEl.value.trim();
+    const query = raw.toLowerCase();
+
+    currentMatches = state.associates.filter((a) => {
+      if (!query) return true;
+      const name = (a.name || '').toLowerCase();
+      const login = (a.login || '').toLowerCase();
+      const label = formatAssociateLabel(a).toLowerCase();
+      return name.includes(query) || login.includes(query) || label.includes(query);
+    }).slice(0, 8);
+
+    const exactMatch = raw ? findAssociateMatch(raw) : null;
+
+    if (currentMatches.length === 0 && !raw) {
+      hideDropdown();
+      return;
+    }
+
+    highlightedIndex = -1;
+    let html = currentMatches.map((a, idx) => {
+      const label = formatAssociateLabel(a);
+      const primary = a.name || a.login;
+      const badge = a.login
+        ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200 font-mono shrink-0">@${escapeHtml(a.login)}</span>`
+        : '';
+      const missingPill = isAssociateIncomplete(a)
+        ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-100 text-amber-900 border border-amber-300 shrink-0">Needs ${escapeHtml(getAssociateMissingLabel(a))}</span>`
+        : '';
+      return `
+        <button type="button" data-ac-idx="${idx}" data-ac-val="${escapeHtml(label)}" class="ac-option w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left text-xs font-bold text-slate-800 hover:bg-slate-100 transition">
+          <span class="truncate">${escapeHtml(primary)}</span>
+          <span class="flex items-center gap-1.5 shrink-0">${badge}${missingPill}</span>
+        </button>
+      `;
+    }).join('');
+
+    if (raw && !exactMatch) {
+      html += `
+        <div class="px-3.5 py-2 bg-amber-50/80 text-[11px] font-semibold text-amber-900 flex items-center gap-1.5">
+          <span class="inline-block w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"></span>
+          <span class="truncate">New entry: <strong>${escapeHtml(raw)}</strong> will be added to Associates</span>
+        </div>
+      `;
+    }
+
+    dropdownEl.innerHTML = html;
+    dropdownEl.classList.remove('hidden');
+  }
+
+  function updateHighlight() {
+    dropdownEl.querySelectorAll('.ac-option').forEach((opt, idx) => {
+      opt.classList.toggle('bg-slate-100', idx === highlightedIndex);
+    });
+  }
+
+  inputEl.addEventListener('focus', renderDropdown);
+  inputEl.addEventListener('input', renderDropdown);
+
+  inputEl.addEventListener('keydown', (e) => {
+    if (dropdownEl.classList.contains('hidden')) return;
+    if (e.key === 'ArrowDown' && currentMatches.length > 0) {
+      e.preventDefault();
+      highlightedIndex = (highlightedIndex + 1) % currentMatches.length;
+      updateHighlight();
+    } else if (e.key === 'ArrowUp' && currentMatches.length > 0) {
+      e.preventDefault();
+      highlightedIndex = (highlightedIndex - 1 + currentMatches.length) % currentMatches.length;
+      updateHighlight();
+    } else if (e.key === 'Enter' && highlightedIndex >= 0 && currentMatches[highlightedIndex]) {
+      e.preventDefault();
+      selectValue(formatAssociateLabel(currentMatches[highlightedIndex]));
+    } else if (e.key === 'Escape') {
+      hideDropdown();
+    }
+  });
+
+  dropdownEl.addEventListener('mousedown', (e) => {
+    const btn = e.target.closest('.ac-option');
+    if (!btn) return;
+    e.preventDefault();
+    selectValue(btn.getAttribute('data-ac-val'));
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!inputEl.contains(e.target) && !dropdownEl.contains(e.target)) {
+      hideDropdown();
+    }
+  });
+}
+
+setupAssociateAutocomplete(elSoAssociate, elSoAssociateDropdown);
+setupAssociateAutocomplete(elPpeAssociate, elPpeAssociateDropdown, (val) => checkRepeatOffender(val));
+
+// -----------------------------------------------------------------------
+// 10. INITIALIZATION
 // -----------------------------------------------------------------------
 loadLocalState();
+loadLocalAssociates();
 syncAutoPhaseUI();
 renderAll();
 renderShoutouts();
 renderPpeAll();
+renderAssociates();
 initFirebaseSync();
