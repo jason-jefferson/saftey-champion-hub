@@ -1,4 +1,5 @@
 tailwind.config = {
+  darkMode: 'class',
   theme: {
     extend: {
       fontFamily: {
@@ -7,3 +8,9 @@ tailwind.config = {
     },
   },
 };
+
+try {
+  if (localStorage.getItem('safety_champion_theme_v1') === 'dark') {
+    document.documentElement.classList.add('dark');
+  }
+} catch (err) {}

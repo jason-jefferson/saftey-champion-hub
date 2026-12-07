@@ -50,6 +50,7 @@ const DEFAULT_PPE_INVENTORY = {
 const STORAGE_KEY = 'safety_champion_stow_cart_tracker_v1';
 const ASSOCIATES_STORAGE_KEY = 'safety_champion_associates_v1';
 const WARNINGS_STORAGE_KEY = 'safety_champion_warnings_v1';
+const THEME_STORAGE_KEY = 'safety_champion_theme_v1';
 const WARNING_WINDOW_DAYS = 14;
 const WARNING_WINDOW_MS = WARNING_WINDOW_DAYS * 24 * 60 * 60 * 1000;
 const WARNING_ESCALATION_THRESHOLD = 3;
@@ -127,6 +128,12 @@ const elBtnMenuClose = document.getElementById('btn-menu-close');
 const elHubMenuOverlay = document.getElementById('hub-menu-overlay');
 const elHubMenuBackdrop = document.getElementById('hub-menu-backdrop');
 const elHubMenuDrawer = document.getElementById('hub-menu-drawer');
+const elBtnThemeToggle = document.getElementById('btn-theme-toggle');
+const elThemeIconMoon = document.getElementById('theme-icon-moon');
+const elThemeIconSun = document.getElementById('theme-icon-sun');
+const elThemeStatusLabel = document.getElementById('theme-status-label');
+const elThemeToggleTrack = document.getElementById('theme-toggle-track');
+const elThemeToggleThumb = document.getElementById('theme-toggle-thumb');
 
 // Stow DOM
 const elStatCompliant = document.getElementById('stat-compliant');
@@ -511,6 +518,31 @@ document.querySelectorAll('.hub-tab-btn').forEach((btn) => {
     switchHubTab(btn.getAttribute('data-hub-tab'));
     closeMenu();
   });
+});
+
+function applyTheme(theme, persist = true) {
+  const isDark = theme === 'dark';
+  document.documentElement.classList.toggle('dark', isDark);
+  elBtnThemeToggle.setAttribute('aria-checked', String(isDark));
+  elThemeIconMoon.classList.toggle('hidden', isDark);
+  elThemeIconSun.classList.toggle('hidden', !isDark);
+  elThemeStatusLabel.textContent = isDark ? 'On' : 'Off';
+  elThemeToggleTrack.className = isDark
+    ? 'w-9 h-5 rounded-full bg-amber-400 p-0.5 flex items-center transition-colors'
+    : 'w-9 h-5 rounded-full bg-slate-300 p-0.5 flex items-center transition-colors';
+  elThemeToggleThumb.className = isDark
+    ? 'w-4 h-4 rounded-full bg-slate-900 shadow-sm transform translate-x-4 transition-transform'
+    : 'w-4 h-4 rounded-full bg-white shadow-sm transform translate-x-0 transition-transform';
+  if (persist) {
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, isDark ? 'dark' : 'light');
+    } catch (err) {}
+  }
+}
+
+elBtnThemeToggle.addEventListener('click', () => {
+  const nextTheme = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
+  applyTheme(nextTheme, true);
 });
 
 function showToast(message, allowUndo = false) {
@@ -2329,6 +2361,7 @@ window.addEventListener('hashchange', () => {
 loadLocalState();
 loadLocalAssociates();
 loadLocalWarnings();
+applyTheme(document.documentElement.classList.contains('dark') ? 'dark' : 'light', false);
 syncAutoPhaseUI();
 renderAll();
 renderShoutouts();
