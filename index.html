@@ -616,8 +616,8 @@
         </div>
 
         <div class="p-3.5 space-y-3">
-          <!-- 3 Letter Grade Cards (A–F) -->
-          <div class="grid grid-cols-3 gap-2">
+          <!-- 4 Letter Grade Cards (A–F) -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <div id="audit-card-overall" class="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5 flex flex-col justify-between">
               <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Overall</span>
               <div class="flex items-baseline justify-between gap-1 mt-1">
@@ -634,11 +634,19 @@
               </div>
             </div>
 
-            <div id="audit-card-bags" class="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5 flex flex-col justify-between">
+            <div id="audit-card-tidy" class="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5 flex flex-col justify-between">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Bag Tidiness</span>
+              <div class="flex items-baseline justify-between gap-1 mt-1">
+                <span id="audit-grade-tidy" class="text-2xl sm:text-3xl font-extrabold text-slate-700 leading-none">--</span>
+                <span id="audit-sub-tidy" class="text-[11px] font-bold text-slate-500">0/0</span>
+              </div>
+            </div>
+
+            <div id="audit-card-zip" class="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5 flex flex-col justify-between">
               <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Bag Zipping</span>
               <div class="flex items-baseline justify-between gap-1 mt-1">
-                <span id="audit-grade-bags" class="text-2xl sm:text-3xl font-extrabold text-slate-700 leading-none">--</span>
-                <span id="audit-sub-bags" class="text-[11px] font-bold text-slate-500">--%</span>
+                <span id="audit-grade-zip" class="text-2xl sm:text-3xl font-extrabold text-slate-700 leading-none">--</span>
+                <span id="audit-sub-zip" class="text-[11px] font-bold text-slate-500">--%</span>
               </div>
             </div>
           </div>
