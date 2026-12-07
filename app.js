@@ -264,9 +264,12 @@ const elAuditPctOverall = document.getElementById('audit-pct-overall');
 const elAuditCardClean = document.getElementById('audit-card-clean');
 const elAuditGradeClean = document.getElementById('audit-grade-clean');
 const elAuditSubClean = document.getElementById('audit-sub-clean');
-const elAuditCardBags = document.getElementById('audit-card-bags');
-const elAuditGradeBags = document.getElementById('audit-grade-bags');
-const elAuditSubBags = document.getElementById('audit-sub-bags');
+const elAuditCardTidy = document.getElementById('audit-card-tidy');
+const elAuditGradeTidy = document.getElementById('audit-grade-tidy');
+const elAuditSubTidy = document.getElementById('audit-sub-tidy');
+const elAuditCardZip = document.getElementById('audit-card-zip');
+const elAuditGradeZip = document.getElementById('audit-grade-zip');
+const elAuditSubZip = document.getElementById('audit-sub-zip');
 const elAuditProgressBar = document.getElementById('audit-progress-bar');
 const elAuditStatDirty = document.getElementById('audit-stat-dirty');
 const elAuditStatTidy = document.getElementById('audit-stat-tidy');
@@ -2529,26 +2532,26 @@ function getGradeTheme(letter) {
   }
 }
 
-function getAuditBagScore(s) {
-  const hasTidy = s.bagsTidy === 'tidy' || s.bagsTidy === 'messy';
-  const hasZip = s.bagsZipped === 'all' || s.bagsZipped === 'partial' || s.bagsZipped === 'open';
-  if (!hasTidy && !hasZip) return null;
-
-  const tidyScore = s.bagsTidy === 'tidy' ? 100 : 0;
-  const zipScore = s.bagsZipped === 'all' ? 100 : (s.bagsZipped === 'partial' ? 50 : 0);
-
-  if (hasTidy && hasZip) return Math.round(zipScore * 0.6 + tidyScore * 0.4);
-  if (hasZip) return zipScore;
-  return tidyScore;
+function getAuditZipScore(s) {
+  if (s.bagsZipped === 'all') return 100;
+  if (s.bagsZipped === 'partial') return 50;
+  if (s.bagsZipped === 'open') return 0;
+  return null;
 }
 
 function getAuditAisleScore(s) {
-  const cleanScore = s.clean === 'yes' ? 100 : (s.clean === 'no' ? 0 : null);
-  const bagScore = getAuditBagScore(s);
-  if (cleanScore !== null && bagScore !== null) return Math.round((cleanScore + bagScore) / 2);
-  if (cleanScore !== null) return cleanScore;
-  if (bagScore !== null) return bagScore;
-  return null;
+  const scores = [];
+  if (s.clean === 'yes') scores.push(100);
+  else if (s.clean === 'no') scores.push(0);
+
+  if (s.bagsTidy === 'tidy') scores.push(100);
+  else if (s.bagsTidy === 'messy') scores.push(0);
+
+  const zipScore = getAuditZipScore(s);
+  if (zipScore !== null) scores.push(zipScore);
+
+  if (scores.length === 0) return null;
+  return Math.round(scores.reduce((sum, val) => sum + val, 0) / scores.length);
 }
 
 function calculateAuditMetrics(clusterFilter = null) {
@@ -2557,8 +2560,8 @@ function calculateAuditMetrics(clusterFilter = null) {
   let issueAisles = 0;
 
   let cleanChecked = 0, cleanYes = 0, cleanNo = 0;
-  let bagChecked = 0, bagScoreSum = 0;
-  let tidyCount = 0, messyCount = 0;
+  let tidyChecked = 0, tidyCount = 0, messyCount = 0;
+  let zipChecked = 0, zipScoreSum = 0;
   let allZipCount = 0, partialZipCount = 0, openZipCount = 0;
 
   const clusters = clusterFilter ? CLUSTERS.filter((c) => c.id === clusterFilter) : CLUSTERS;
@@ -2572,28 +2575,29 @@ function calculateAuditMetrics(clusterFilter = null) {
       if (s.clean === 'yes') { cleanChecked++; cleanYes++; }
       else if (s.clean === 'no') { cleanChecked++; cleanNo++; }
 
-      if (s.bagsTidy === 'tidy') tidyCount++;
-      else if (s.bagsTidy === 'messy') messyCount++;
+      if (s.bagsTidy === 'tidy') { tidyChecked++; tidyCount++; }
+      else if (s.bagsTidy === 'messy') { tidyChecked++; messyCount++; }
 
       if (s.bagsZipped === 'all') allZipCount++;
       else if (s.bagsZipped === 'partial') partialZipCount++;
       else if (s.bagsZipped === 'open') openZipCount++;
 
-      const bScore = getAuditBagScore(s);
-      if (bScore !== null) {
-        bagChecked++;
-        bagScoreSum += bScore;
+      const zScore = getAuditZipScore(s);
+      if (zScore !== null) {
+        zipChecked++;
+        zipScoreSum += zScore;
       }
     });
   });
 
   const cleanPct = cleanChecked > 0 ? Math.round((cleanYes / cleanChecked) * 100) : null;
-  const bagPct = bagChecked > 0 ? Math.round(bagScoreSum / bagChecked) : null;
+  const tidyPct = tidyChecked > 0 ? Math.round((tidyCount / tidyChecked) * 100) : null;
+  const zipPct = zipChecked > 0 ? Math.round(zipScoreSum / zipChecked) : null;
 
-  let overallPct = null;
-  if (cleanPct !== null && bagPct !== null) overallPct = Math.round((cleanPct + bagPct) / 2);
-  else if (cleanPct !== null) overallPct = cleanPct;
-  else if (bagPct !== null) overallPct = bagPct;
+  const categoryScores = [cleanPct, tidyPct, zipPct].filter((v) => v !== null);
+  const overallPct = categoryScores.length > 0
+    ? Math.round(categoryScores.reduce((sum, val) => sum + val, 0) / categoryScores.length)
+    : null;
 
   return {
     totalAisles,
@@ -2602,17 +2606,20 @@ function calculateAuditMetrics(clusterFilter = null) {
     cleanChecked,
     cleanYes,
     cleanNo,
-    bagChecked,
+    tidyChecked,
     tidyCount,
     messyCount,
+    zipChecked,
     allZipCount,
     partialZipCount,
     openZipCount,
     cleanPct,
-    bagPct,
+    tidyPct,
+    zipPct,
     overallPct,
     cleanGrade: scoreToLetterGrade(cleanPct),
-    bagGrade: scoreToLetterGrade(bagPct),
+    tidyGrade: scoreToLetterGrade(tidyPct),
+    zipGrade: scoreToLetterGrade(zipPct),
     overallGrade: scoreToLetterGrade(overallPct),
   };
 }
@@ -2640,13 +2647,21 @@ function renderAuditDashboard() {
   elAuditSubClean.className = cleanTheme.subText;
   elAuditSubClean.textContent = m.cleanChecked > 0 ? `${m.cleanYes}/${m.cleanChecked}` : '0/0';
 
-  // Bag Zipping & Tidiness Grade Tile
-  const bagTheme = getGradeTheme(m.bagGrade);
-  elAuditCardBags.className = bagTheme.card;
-  elAuditGradeBags.className = bagTheme.letterText;
-  elAuditGradeBags.textContent = m.bagGrade;
-  elAuditSubBags.className = bagTheme.subText;
-  elAuditSubBags.textContent = m.bagPct !== null ? `${m.bagPct}%` : '--%';
+  // Bag Tidiness Grade Tile
+  const tidyTheme = getGradeTheme(m.tidyGrade);
+  elAuditCardTidy.className = tidyTheme.card;
+  elAuditGradeTidy.className = tidyTheme.letterText;
+  elAuditGradeTidy.textContent = m.tidyGrade;
+  elAuditSubTidy.className = tidyTheme.subText;
+  elAuditSubTidy.textContent = m.tidyChecked > 0 ? `${m.tidyCount}/${m.tidyChecked}` : '0/0';
+
+  // Bag Zipping Grade Tile
+  const zipTheme = getGradeTheme(m.zipGrade);
+  elAuditCardZip.className = zipTheme.card;
+  elAuditGradeZip.className = zipTheme.letterText;
+  elAuditGradeZip.textContent = m.zipGrade;
+  elAuditSubZip.className = zipTheme.subText;
+  elAuditSubZip.textContent = m.zipPct !== null ? `${m.zipPct}%` : '--%';
 
   // Hamburger Menu Grade Badge
   elTabBadgeAudit.textContent = m.overallGrade;
@@ -2822,10 +2837,11 @@ function generateAuditSlackSummary() {
 
   const fmt = (arr) => (arr.length > 0 ? arr.join(', ') : 'None');
   const lines = [
-    `End-of-Stow Audit — Aisle Cleanliness & Bag Zipping (${timestamp})`,
+    `End-of-Stow Audit — Aisle Cleanliness, Bag Tidiness & Bag Zipping (${timestamp})`,
     `Overall Grade: ${m.overallGrade}${m.overallPct !== null ? ` (${m.overallPct}%)` : ''} | Audited: ${m.auditedAisles}/${m.totalAisles} aisles`,
     `• Aisle Cleanliness: Grade ${m.cleanGrade}${m.cleanPct !== null ? ` (${m.cleanYes}/${m.cleanChecked} clean, ${m.cleanPct}%)` : ''}`,
-    `• Bag Zipping & Tidiness: Grade ${m.bagGrade}${m.bagPct !== null ? ` (${m.bagPct}%)` : ''} — Tidy: ${m.tidyCount}, Messy: ${m.messyCount} | All Zipped: ${m.allZipCount}, Partial: ${m.partialZipCount}, Open: ${m.openZipCount}`,
+    `• Bag Tidiness: Grade ${m.tidyGrade}${m.tidyPct !== null ? ` (${m.tidyCount}/${m.tidyChecked} tidy, ${m.tidyPct}%)` : ''}`,
+    `• Bag Zipping: Grade ${m.zipGrade}${m.zipPct !== null ? ` (${m.zipPct}%)` : ''} — All Zipped: ${m.allZipCount}, Partial: ${m.partialZipCount}, Open: ${m.openZipCount}`,
     `Packages on Floor / Dirty Aisles (${dirtyAisles.length}): ${fmt(dirtyAisles)}`,
     `Bags Not Tidy (${messyBagAisles.length}): ${fmt(messyBagAisles)}`,
     `Partially Zipped Bags (${partialBagAisles.length}): ${fmt(partialBagAisles)}`,
