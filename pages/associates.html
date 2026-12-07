@@ -1,0 +1,70 @@
+<!-- ADD / EDIT ASSOCIATE CARD -->
+<div class="rounded-2xl bg-white border border-slate-200 shadow-sm p-4 space-y-3.5">
+  <div class="flex items-center justify-between gap-2">
+    <div>
+      <h2 id="assoc-form-title" class="text-sm sm:text-base font-extrabold text-slate-900">Add Associate</h2>
+      <p class="text-[11px] text-slate-500 font-medium">Log names &amp; IDs for instant search in Shoutouts, Jacket PPE, and Warnings</p>
+    </div>
+    <button id="btn-cancel-edit-associate" type="button" class="hidden px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 active:scale-95 transition">Cancel Edit</button>
+  </div>
+
+  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+    <div>
+      <label for="assoc-name" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Associate Name</label>
+      <input type="text" id="assoc-name" autocomplete="off" placeholder="e.g., Jordan Davis" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900" />
+    </div>
+    <div>
+      <label for="assoc-login" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Login / Badge ID</label>
+      <input type="text" id="assoc-login" autocomplete="off" placeholder="e.g., jdavis or 104829" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900" />
+    </div>
+  </div>
+
+  <p class="text-[11px] text-slate-500 leading-snug">Enter a name, login/ID, or both. Any new entry logged in Shoutouts, Jacket PPE, or Warnings is automatically added here.</p>
+
+  <button id="btn-save-associate" type="button" class="w-full min-h-[46px] px-4 py-3 rounded-xl text-sm font-extrabold text-white bg-slate-900 hover:bg-slate-800 active:scale-[0.99] shadow-sm transition">
+    + Add to Directory
+  </button>
+</div>
+
+<!-- ASSOCIATE DIRECTORY LIST & QUICK SEARCH -->
+<div class="rounded-2xl bg-white border border-slate-200 shadow-sm overflow-hidden">
+  <div class="bg-slate-800 text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+    <div>
+      <h3 class="text-sm font-extrabold">Associate Directory</h3>
+      <p class="text-[11px] text-slate-300 font-medium">
+        <span id="assoc-total-count">0</span> associates saved<span id="assoc-incomplete-summary" class="hidden text-amber-300 font-bold"> &bull; <span id="assoc-incomplete-count">0</span> incomplete</span>
+      </p>
+    </div>
+    <button id="btn-import-associates" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-400 text-slate-950 hover:bg-amber-300 active:scale-95 transition">
+      <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+      </svg>
+      <span id="btn-import-associates-label">Import from Logs</span>
+    </button>
+  </div>
+
+  <div class="p-3 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+    <div class="relative flex-1">
+      <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+      </svg>
+      <input type="text" id="assoc-search" autocomplete="off" placeholder="Quick search by name or login/ID..." class="w-full pl-9 pr-9 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900" />
+      <button id="btn-clear-assoc-search" type="button" aria-label="Clear search" class="hidden absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+      </button>
+    </div>
+    <button id="btn-assoc-incomplete-only" type="button" aria-pressed="false" class="shrink-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition active:scale-95 bg-white text-slate-700 border-slate-300 hover:bg-slate-100">
+      <svg class="w-3.5 h-3.5 text-amber-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+      </svg>
+      <span>Incomplete Only</span>
+      <span id="assoc-incomplete-filter-count" class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-100 text-amber-900">0</span>
+    </button>
+  </div>
+
+  <div id="assoc-list" class="divide-y divide-slate-100"></div>
+  <div id="assoc-empty-state" class="p-8 text-center">
+    <p id="assoc-empty-title" class="text-xs sm:text-sm font-bold text-slate-700">No associates logged yet.</p>
+    <p id="assoc-empty-sub" class="text-xs text-slate-500 mt-1">Add associates above, or log a Shoutout / PPE checkout to build your directory automatically.</p>
+  </div>
+</div>

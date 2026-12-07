@@ -1,0 +1,129 @@
+<!-- PPE Summary Metrics -->
+<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+  <div class="rounded-xl bg-sky-50 border border-sky-200 px-3 py-2.5">
+    <span class="text-[10px] font-bold uppercase tracking-wider text-sky-800">Cold Avail.</span>
+    <div class="flex items-baseline gap-1 mt-0.5">
+      <span id="ppe-stat-cold-avail" class="text-xl font-extrabold text-sky-700 leading-none">0</span>
+      <span id="ppe-stat-cold-total" class="text-xs font-semibold text-sky-600/80">/ 0</span>
+    </div>
+  </div>
+  <div class="rounded-xl bg-indigo-50 border border-indigo-200 px-3 py-2.5">
+    <span class="text-[10px] font-bold uppercase tracking-wider text-indigo-800">Rain Avail.</span>
+    <div class="flex items-baseline gap-1 mt-0.5">
+      <span id="ppe-stat-rain-avail" class="text-xl font-extrabold text-indigo-700 leading-none">0</span>
+      <span id="ppe-stat-rain-total" class="text-xs font-semibold text-indigo-600/80">/ 0</span>
+    </div>
+  </div>
+  <div class="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2.5">
+    <span class="text-[10px] font-bold uppercase tracking-wider text-amber-800">Out Tonight</span>
+    <div class="flex items-baseline gap-1 mt-0.5">
+      <span id="ppe-stat-out" class="text-xl font-extrabold text-amber-700 leading-none">0</span>
+      <span class="text-[11px] font-medium text-amber-700/80">active</span>
+    </div>
+  </div>
+  <div class="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2.5">
+    <span class="text-[10px] font-bold uppercase tracking-wider text-rose-800">Follow-Ups</span>
+    <div class="flex items-baseline gap-1 mt-0.5">
+      <span id="ppe-stat-followups" class="text-xl font-extrabold text-rose-700 leading-none">0</span>
+      <span class="text-[11px] font-medium text-rose-600/80">open</span>
+    </div>
+  </div>
+</div>
+
+<!-- PERSISTENT OPEN FOLLOW-UP TASKS (Shown prominently when > 0) -->
+<div id="ppe-followup-card" class="hidden rounded-2xl bg-white border-2 border-rose-300 shadow-sm overflow-hidden">
+  <div class="bg-rose-700 text-white px-4 py-2.5 flex items-center justify-between gap-2">
+    <div class="flex items-center gap-2">
+      <svg class="w-4 h-4 text-rose-200 shrink-0" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+      </svg>
+      <h3 class="text-sm font-extrabold">Open Follow-Up Tasks (<span id="ppe-followup-count">0</span>)</h3>
+    </div>
+    <span class="text-[11px] font-semibold text-rose-100">Unreturned from past shifts</span>
+  </div>
+  <div id="ppe-followup-list" class="divide-y divide-rose-100"></div>
+</div>
+
+<!-- QUICK JACKET CHECKOUT CARD -->
+<div class="rounded-2xl bg-white border border-slate-200 shadow-sm p-4 space-y-3.5">
+  <div class="flex items-center justify-between gap-2">
+    <div>
+      <h2 class="text-sm sm:text-base font-extrabold text-slate-900">Issue Jacket (Load-Out / Yard)</h2>
+      <p class="text-[11px] text-slate-500 font-medium">Scan/enter login, pick jacket &amp; size</p>
+    </div>
+  </div>
+
+  <!-- Repeat-Offender Warning Banner -->
+  <div id="ppe-repeat-warning" class="hidden rounded-xl bg-rose-50 border border-rose-300 px-3 py-2 text-xs text-rose-900 font-semibold"></div>
+
+  <!-- Associate Login + Optional Tag # -->
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+    <div class="sm:col-span-2 relative">
+      <label for="ppe-associate" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Associate Login or Name</label>
+      <input type="text" id="ppe-associate" autocomplete="off" placeholder="Search directory, scan badge, or type login (e.g., jdoe)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900" />
+      <div id="ppe-associate-dropdown" class="hidden absolute left-0 right-0 top-full mt-1 z-30 bg-white rounded-xl border border-slate-200 shadow-lg max-h-56 overflow-y-auto divide-y divide-slate-100"></div>
+    </div>
+    <div>
+      <label for="ppe-tag" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Tag / Asset # (Opt.)</label>
+      <input type="text" id="ppe-tag" autocomplete="off" placeholder="e.g., #14" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900" />
+    </div>
+  </div>
+
+  <!-- Jacket Type Selector -->
+  <div>
+    <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">Jacket Type</span>
+    <div class="grid grid-cols-2 gap-2">
+      <button type="button" data-ppe-type="cold" class="ppe-type-btn min-h-[42px] px-3 py-2 rounded-xl text-xs font-extrabold border transition active:scale-95 bg-sky-700 text-white border-sky-800 shadow-sm">
+        Cold Weather Jacket
+      </button>
+      <button type="button" data-ppe-type="rain" class="ppe-type-btn min-h-[42px] px-3 py-2 rounded-xl text-xs font-extrabold border transition active:scale-95 bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100">
+        Rain Jacket
+      </button>
+    </div>
+  </div>
+
+  <!-- Size Quick-Tap Pills (Shows Live Available Count) -->
+  <div>
+    <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">Select Size (Available Count)</span>
+    <div id="ppe-size-pills" class="grid grid-cols-3 sm:grid-cols-6 gap-2"></div>
+  </div>
+
+  <button id="btn-ppe-checkout" type="button" class="w-full min-h-[46px] px-4 py-3 rounded-xl text-sm font-extrabold text-white bg-slate-900 hover:bg-slate-800 active:scale-[0.99] shadow-sm transition">
+    + Check Out Jacket
+  </button>
+</div>
+
+<!-- ACTIVE SHIFT CHECKOUTS CARD -->
+<div class="rounded-2xl bg-white border border-slate-200 shadow-sm overflow-hidden">
+  <div class="bg-slate-800 text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+    <div>
+      <h3 class="text-sm font-extrabold">Checked Out This Shift</h3>
+      <p class="text-[11px] text-slate-300 font-medium"><span id="ppe-active-count">0</span> currently out &bull; <span id="ppe-returned-count">0</span> returned today</p>
+    </div>
+    <div class="flex items-center gap-2">
+      <button id="btn-ppe-copy" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-400 text-slate-950 hover:bg-amber-300 active:scale-95 transition">Copy Summary</button>
+      <button id="btn-ppe-end-shift" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-600 text-white hover:bg-rose-500 active:scale-95 transition">End Shift &amp; Flag</button>
+    </div>
+  </div>
+
+  <div id="ppe-active-list" class="divide-y divide-slate-100"></div>
+  <div id="ppe-active-empty" class="p-6 text-center">
+    <p class="text-xs font-bold text-slate-700">No jackets currently checked out.</p>
+  </div>
+</div>
+
+<!-- COLLAPSIBLE INVENTORY & LAUNDRY MANAGER -->
+<div class="rounded-2xl bg-white border border-slate-200 shadow-sm overflow-hidden">
+  <button id="btn-toggle-inv" type="button" class="w-full bg-slate-50 hover:bg-slate-100 px-4 py-3 flex items-center justify-between gap-2 text-left transition">
+    <div>
+      <h3 class="text-sm font-extrabold text-slate-900">Manage Total Inventory &amp; Laundry</h3>
+      <p class="text-[11px] text-slate-500 font-medium">Adjust total jacket stock by size or clear washed/repaired items</p>
+    </div>
+    <svg id="inv-chevron" class="w-5 h-5 text-slate-500 transition-transform -rotate-90" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+    </svg>
+  </button>
+  <div id="ppe-inventory-panel" class="hidden p-4 border-t border-slate-200 space-y-4">
+    <div id="ppe-inventory-grid" class="space-y-4"></div>
+  </div>
+</div>

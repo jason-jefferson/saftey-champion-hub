@@ -1,0 +1,112 @@
+<!-- STOW DASHBOARD, ACTIONS & FILTERS -->
+<div class="rounded-2xl bg-white border border-slate-200 shadow-sm overflow-hidden">
+  <div class="bg-slate-800 text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+    <div>
+      <h2 class="text-sm font-extrabold">Stow Cart &amp; Jiffy Bin Audit</h2>
+      <p class="text-[11px] text-slate-300 font-medium">Required Clusters G &ndash; C &bull; Optional P2B B &amp; A</p>
+    </div>
+    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <button id="btn-copy-summary" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-400 text-slate-950 hover:bg-amber-300 active:scale-95 transition">
+        <svg id="copy-icon-default" class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 011.927-.184" />
+        </svg>
+        <svg id="copy-icon-check" class="w-3.5 h-3.5 shrink-0 hidden" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+        </svg>
+        <span id="copy-btn-label" class="hidden sm:inline">Copy Summary</span>
+        <span id="copy-btn-label-sm" class="sm:hidden">Copy</span>
+      </button>
+
+      <button id="btn-reset-shift" type="button" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold bg-white/15 text-white hover:bg-rose-600 active:scale-95 transition">
+        <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+        </svg>
+        <span class="hidden sm:inline">Reset Shift</span>
+        <span class="sm:hidden">Reset</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="p-3.5 space-y-2.5">
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+      <div class="rounded-xl bg-emerald-50 border border-emerald-200/80 px-2.5 py-2 flex flex-col justify-between">
+        <span class="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-emerald-800">Req. Compliant</span>
+        <div class="flex items-baseline gap-1 mt-0.5">
+          <span id="stat-compliant" class="text-lg sm:text-xl font-extrabold text-emerald-700 leading-none">0</span>
+          <span id="stat-required-total" class="text-xs font-semibold text-emerald-600/80">/ 60</span>
+          <span id="stat-compliant-pct" class="ml-auto text-[11px] font-bold text-emerald-700 bg-emerald-100/90 px-1.5 py-0.5 rounded-md leading-none">0%</span>
+        </div>
+      </div>
+      <div class="rounded-xl bg-rose-50 border border-rose-200/80 px-2.5 py-2 flex flex-col justify-between">
+        <span class="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-rose-800">Missing Carts</span>
+        <div class="flex items-baseline gap-1 mt-0.5">
+          <span id="stat-missing-carts" class="text-lg sm:text-xl font-extrabold text-rose-700 leading-none">60</span>
+          <span class="text-[11px] font-medium text-rose-600/80">req.</span>
+        </div>
+      </div>
+      <div class="rounded-xl bg-amber-50 border border-amber-200/90 px-2.5 py-2 flex flex-col justify-between">
+        <span class="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-amber-800">Missing Bins</span>
+        <div class="flex items-baseline gap-1 mt-0.5">
+          <span id="stat-missing-bins" class="text-lg sm:text-xl font-extrabold text-amber-700 leading-none">0</span>
+          <span class="text-[11px] font-medium text-amber-700/80">w/ cart</span>
+        </div>
+      </div>
+      <div class="rounded-xl bg-sky-50 border border-sky-200/80 px-2.5 py-2 flex flex-col justify-between">
+        <span class="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-sky-800">P2B Extra Carts</span>
+        <div class="flex items-baseline gap-1 mt-0.5">
+          <span id="stat-p2b-carts" class="text-lg sm:text-xl font-extrabold text-sky-700 leading-none">0</span>
+          <span class="text-[11px] font-medium text-sky-600/80">in B &amp; A</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+      <div id="compliance-bar" class="h-full bg-emerald-500 rounded-full transition-all duration-300"></div>
+    </div>
+
+    <div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 pt-0.5">
+      <div id="cluster-pills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 w-full sm:w-auto"></div>
+      <button id="btn-missing-only" type="button" aria-pressed="false" class="shrink-0 w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition active:scale-95 bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+        </svg>
+        <span>Missing Only</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- CLUSTER CARDS -->
+<div id="clusters-container" class="space-y-3.5"></div>
+
+<div id="empty-state" class="hidden rounded-2xl bg-white border border-slate-200 p-8 text-center shadow-sm">
+  <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-3">
+    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+    </svg>
+  </div>
+  <h3 class="text-base font-extrabold text-slate-900">All Caught Up!</h3>
+  <p class="text-xs sm:text-sm text-slate-500 mt-1">No aisles match your current filter criteria.</p>
+  <button id="btn-clear-filters" type="button" class="mt-4 px-4 py-2 rounded-xl text-xs font-bold bg-slate-900 text-white hover:bg-slate-800 active:scale-95 transition">Show All Aisles</button>
+</div>
+
+<!-- RESET SHIFT CONFIRMATION MODAL -->
+<div id="reset-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs items-center justify-center p-4" role="dialog" aria-modal="true">
+  <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-sm w-full p-5 space-y-4">
+    <div class="flex items-start gap-3">
+      <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+        </svg>
+      </div>
+      <div>
+        <h3 class="text-base font-extrabold text-slate-900">Reset Entire Shift?</h3>
+        <p class="text-xs text-slate-500 mt-1 leading-relaxed">This clears all Cart, Jiffy Bin, and Declined statuses across Clusters G &rarr; A for a fresh shift. You can tap Undo right after if needed.</p>
+      </div>
+    </div>
+    <div class="flex items-center justify-end gap-2 pt-1">
+      <button id="btn-cancel-reset" type="button" class="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 active:scale-95 transition">Cancel</button>
+      <button id="btn-confirm-reset" type="button" class="px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 active:scale-95 shadow-sm transition">Yes, Reset Shift</button>
+    </div>
+  </div>
+</div>

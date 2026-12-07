@@ -1,0 +1,77 @@
+<!-- LOG SAFE BEHAVIOR CARD -->
+<div class="rounded-2xl bg-white border border-slate-200 shadow-sm p-4 space-y-3.5">
+  <div class="flex items-center justify-between gap-2">
+    <div>
+      <h2 class="text-sm sm:text-base font-extrabold text-slate-900">Log Safe Behavior</h2>
+      <p class="text-[11px] text-slate-500 font-medium">Quick-tap capture for solo floor walks</p>
+    </div>
+    <span id="so-phase-badge" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-200">Auto Phase</span>
+  </div>
+
+  <div class="relative">
+    <label for="so-associate" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Associate Login or Name</label>
+    <input type="text" id="so-associate" autocomplete="off" placeholder="Search directory or enter login/name (e.g., jdoe)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900" />
+    <div id="so-associate-dropdown" class="hidden absolute left-0 right-0 top-full mt-1 z-30 bg-white rounded-xl border border-slate-200 shadow-lg max-h-56 overflow-y-auto divide-y divide-slate-100"></div>
+  </div>
+
+  <div>
+    <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">Safe Behaviors (Tap all that apply)</span>
+    <div id="so-behavior-chips" class="flex flex-wrap gap-2">
+      <button type="button" data-behavior="Go-Cart Brakes" class="so-chip min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 active:scale-95 transition">Go-Cart Brakes</button>
+      <button type="button" data-behavior="Clean Dock" class="so-chip min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 active:scale-95 transition">Clean Dock</button>
+      <button type="button" data-behavior="PPE Compliant" class="so-chip min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 active:scale-95 transition">PPE Compliant</button>
+      <button type="button" data-behavior="Clean Aisle / Egress" class="so-chip min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 active:scale-95 transition">Clean Aisle / Egress</button>
+      <button type="button" data-behavior="Safe Ergonomics" class="so-chip min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 active:scale-95 transition">Safe Ergonomics</button>
+      <button type="button" data-behavior="Hazard Callout" class="so-chip min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 active:scale-95 transition">Hazard Callout</button>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+    <div>
+      <label for="so-zone" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Floor Zone</label>
+      <select id="so-zone" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-xs font-bold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900">
+        <option value="Dock Area">Dock Area</option>
+        <option value="Aisles G-A">Aisles G&ndash;A</option>
+        <option value="Pick & Stage">Pick &amp; Stage</option>
+        <option value="Conveyor / Diverter">Conveyor / Diverter</option>
+      </select>
+    </div>
+    <div>
+      <label for="so-phase" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Shift Phase</label>
+      <select id="so-phase" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-xs font-bold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900">
+        <option value="Stow P1">Stow P1 (1:20&ndash;4:00 AM)</option>
+        <option value="Stow P2">Stow P2 (4:00&ndash;6:30 AM)</option>
+        <option value="Stow P3">Stow P3 (6:30&ndash;9:00 AM)</option>
+        <option value="Pick & Stage">Pick &amp; Stage (9:00&ndash;11:50 AM)</option>
+      </select>
+    </div>
+  </div>
+
+  <div>
+    <label for="so-note" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Quick Note (Optional)</label>
+    <input type="text" id="so-note" placeholder="e.g., Double-checked 3 Go-Carts before staging" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900" />
+  </div>
+
+  <button id="btn-save-shoutout" type="button" class="w-full min-h-[46px] px-4 py-3 rounded-xl text-sm font-extrabold text-white bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] shadow-sm transition">
+    + Save Safe Recognition
+  </button>
+</div>
+
+<!-- TONIGHT'S RECOGNITIONS CARD -->
+<div class="rounded-2xl bg-white border border-slate-200 shadow-sm overflow-hidden">
+  <div class="bg-slate-800 text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+    <div>
+      <h3 class="text-sm font-extrabold">Tonight's Recognitions</h3>
+      <p class="text-[11px] text-slate-300 font-medium"><span id="so-total-count">0</span> logged this shift</p>
+    </div>
+    <div class="flex items-center gap-2">
+      <button id="btn-copy-so-slack" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-400 text-slate-950 hover:bg-amber-300 active:scale-95 transition">Copy Slack</button>
+      <button id="btn-copy-so-whs" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-white/15 text-white hover:bg-white/25 active:scale-95 transition">Copy WHS</button>
+    </div>
+  </div>
+  <div id="so-log-list" class="divide-y divide-slate-100"></div>
+  <div id="so-empty-state" class="p-8 text-center">
+    <p class="text-xs sm:text-sm font-bold text-slate-700">No recognitions logged yet tonight.</p>
+    <p class="text-xs text-slate-500 mt-1">Catch someone locking Go-Cart brakes or keeping the dock clean and log it above.</p>
+  </div>
+</div>

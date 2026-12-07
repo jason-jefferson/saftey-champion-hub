@@ -1,0 +1,150 @@
+<!-- Warning Summary Metrics -->
+<div class="grid grid-cols-3 gap-2">
+  <div class="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2.5">
+    <span class="text-[10px] font-bold uppercase tracking-wider text-amber-800">Active (14d)</span>
+    <div class="flex items-baseline gap-1 mt-0.5">
+      <span id="warn-stat-active" class="text-xl font-extrabold text-amber-700 leading-none">0</span>
+      <span class="text-[11px] font-medium text-amber-700/80">logged</span>
+    </div>
+  </div>
+  <div class="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2.5">
+    <span class="text-[10px] font-bold uppercase tracking-wider text-rose-800">Mgr. Alerts</span>
+    <div class="flex items-baseline gap-1 mt-0.5">
+      <span id="warn-stat-alerts" class="text-xl font-extrabold text-rose-700 leading-none">0</span>
+      <span class="text-[11px] font-medium text-rose-600/80">3+ warns</span>
+    </div>
+  </div>
+  <div class="rounded-xl bg-slate-100 border border-slate-200 px-3 py-2.5">
+    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-600">Expired</span>
+    <div class="flex items-baseline gap-1 mt-0.5">
+      <span id="warn-stat-expired" class="text-xl font-extrabold text-slate-700 leading-none">0</span>
+      <span class="text-[11px] font-medium text-slate-500">&gt;14d old</span>
+    </div>
+  </div>
+</div>
+
+<!-- MANAGER ESCALATION ALERT CARD (Shown prominently when any associate has 3+ active warnings) -->
+<div id="warn-escalation-card" class="hidden rounded-2xl bg-white border-2 border-rose-300 shadow-sm overflow-hidden">
+  <div class="bg-rose-700 text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+    <div class="flex items-center gap-2">
+      <svg class="w-4 h-4 text-rose-200 shrink-0" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+      </svg>
+      <h3 class="text-sm font-extrabold">Manager Escalation Needed (<span id="warn-escalation-count">0</span>)</h3>
+    </div>
+    <span class="text-[11px] font-semibold text-rose-100">3+ active warnings in 14 days</span>
+  </div>
+  <div id="warn-escalation-list" class="divide-y divide-rose-100"></div>
+</div>
+
+<!-- LOG SAFETY WARNING CARD -->
+<div class="rounded-2xl bg-white border border-slate-200 shadow-sm p-4 space-y-3.5">
+  <div class="flex items-center justify-between gap-2">
+    <div>
+      <h2 class="text-sm sm:text-base font-extrabold text-slate-900">Log Safety Warning</h2>
+      <p class="text-[11px] text-slate-500 font-medium">Warnings stay active for 14 days &bull; 3+ triggers Manager Alert</p>
+    </div>
+    <span class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-200 shrink-0">14-Day Window</span>
+  </div>
+
+  <!-- Live Associate Warning Count Banner -->
+  <div id="warn-associate-alert" class="hidden rounded-xl px-3 py-2 text-xs font-semibold border"></div>
+
+  <!-- Associate Search Input -->
+  <div class="relative">
+    <label for="warn-associate" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Associate Login or Name</label>
+    <input type="text" id="warn-associate" autocomplete="off" placeholder="Search directory or enter login/name (e.g., jdoe)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900" />
+    <div id="warn-associate-dropdown" class="hidden absolute left-0 right-0 top-full mt-1 z-30 bg-white rounded-xl border border-slate-200 shadow-lg max-h-56 overflow-y-auto divide-y divide-slate-100"></div>
+  </div>
+
+  <!-- Infraction Type Selector -->
+  <div>
+    <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">Infraction Type</span>
+    <div id="warn-infraction-chips" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+      <button type="button" data-infraction="Wearing Headphones" class="warn-chip min-h-[42px] px-3 py-2 rounded-xl text-xs font-bold border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 active:scale-[0.98] transition text-left flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-slate-300 shrink-0 warn-chip-dot"></span>
+        <span>Wearing Headphones</span>
+      </button>
+      <button type="button" data-infraction="Not Wearing Safety Shoes" class="warn-chip min-h-[42px] px-3 py-2 rounded-xl text-xs font-bold border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 active:scale-[0.98] transition text-left flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-slate-300 shrink-0 warn-chip-dot"></span>
+        <span>Not Wearing Safety Shoes</span>
+      </button>
+      <button type="button" data-infraction="Not Wearing Gloves" class="warn-chip min-h-[42px] px-3 py-2 rounded-xl text-xs font-bold border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 active:scale-[0.98] transition text-left flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-slate-300 shrink-0 warn-chip-dot"></span>
+        <span>Not Wearing Gloves</span>
+      </button>
+      <button type="button" data-infraction="Riding Pick Carts" class="warn-chip min-h-[42px] px-3 py-2 rounded-xl text-xs font-bold border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 active:scale-[0.98] transition text-left flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-slate-300 shrink-0 warn-chip-dot"></span>
+        <span>Riding Pick Carts</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Optional Note -->
+  <div>
+    <label for="warn-note" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Details / Location (Optional)</label>
+    <input type="text" id="warn-note" placeholder="e.g., Coached in Aisle E-12/13" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900" />
+  </div>
+
+  <button id="btn-save-warning" type="button" class="w-full min-h-[46px] px-4 py-3 rounded-xl text-sm font-extrabold text-white bg-rose-600 hover:bg-rose-700 active:scale-[0.99] shadow-sm transition">
+    + Log Safety Warning
+  </button>
+</div>
+
+<!-- WARNING HISTORY & FILTERABLE LOG -->
+<div class="rounded-2xl bg-white border border-slate-200 shadow-sm overflow-hidden">
+  <div class="bg-slate-800 text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+    <div>
+      <h3 class="text-sm font-extrabold">Warning Log</h3>
+      <p id="warn-log-subtitle" class="text-[11px] text-slate-300 font-medium">0 active warnings in the past 14 days</p>
+    </div>
+    <button id="btn-copy-warnings" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-400 text-slate-950 hover:bg-amber-300 active:scale-95 transition">Copy Slack</button>
+  </div>
+
+  <div class="p-3 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+    <div class="relative flex-1">
+      <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+      </svg>
+      <input type="text" id="warn-search" autocomplete="off" placeholder="Filter by associate or infraction..." class="w-full pl-9 pr-9 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900" />
+      <button id="btn-clear-warn-search" type="button" aria-label="Clear warning search" class="hidden absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+      </button>
+    </div>
+    <div class="flex items-center gap-1 bg-slate-200/70 p-1 rounded-xl shrink-0">
+      <button type="button" data-warn-filter="active" class="warn-filter-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-900 text-white shadow-sm transition">Active</button>
+      <button type="button" data-warn-filter="expired" class="warn-filter-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-white/70 transition">Expired</button>
+      <button type="button" data-warn-filter="all" class="warn-filter-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-white/70 transition">All</button>
+    </div>
+  </div>
+
+  <div id="warn-log-list" class="divide-y divide-slate-100"></div>
+  <div id="warn-empty-state" class="p-8 text-center">
+    <p id="warn-empty-title" class="text-xs sm:text-sm font-bold text-slate-700">No active warnings in the past 14 days.</p>
+    <p id="warn-empty-sub" class="text-xs text-slate-500 mt-1">Warnings logged above automatically expire from the tally after 14 days.</p>
+  </div>
+</div>
+
+<!-- MANAGER ESCALATION ALERT MODAL (3+ ACTIVE WARNINGS) -->
+<div id="warn-alert-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs items-center justify-center p-4" role="alertdialog" aria-modal="true" aria-labelledby="warn-alert-modal-title">
+  <div class="bg-white rounded-2xl border-2 border-rose-300 shadow-2xl max-w-md w-full p-5 space-y-4">
+    <div class="flex items-start gap-3">
+      <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+        </svg>
+      </div>
+      <div class="min-w-0">
+        <h3 id="warn-alert-modal-title" class="text-base font-extrabold text-rose-700">Manager Attention Needed</h3>
+        <p class="text-xs text-slate-600 mt-1 leading-relaxed">
+          <strong id="warn-alert-associate" class="text-slate-900"></strong> now has <strong id="warn-alert-count" class="text-rose-700">3</strong> active safety warnings within the past 14 days. Their infractions should be brought to a manager's attention.
+        </p>
+      </div>
+    </div>
+    <div id="warn-alert-details" class="rounded-xl bg-rose-50 border border-rose-200 p-3 space-y-1.5 text-xs text-rose-950 max-h-48 overflow-y-auto"></div>
+    <div class="flex items-center justify-end gap-2 pt-1">
+      <button id="btn-copy-warn-alert" type="button" class="px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-950 bg-amber-400 hover:bg-amber-300 active:scale-95 transition">Copy for Manager</button>
+      <button id="btn-close-warn-alert" type="button" class="px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 active:scale-95 shadow-sm transition">Acknowledge</button>
+    </div>
+  </div>
+</div>
