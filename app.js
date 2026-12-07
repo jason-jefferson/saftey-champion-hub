@@ -50,6 +50,7 @@ const DEFAULT_PPE_INVENTORY = {
 const STORAGE_KEY = 'safety_champion_stow_cart_tracker_v1';
 const ASSOCIATES_STORAGE_KEY = 'safety_champion_associates_v1';
 const WARNINGS_STORAGE_KEY = 'safety_champion_warnings_v1';
+const THEME_STORAGE_KEY = 'safety_champion_theme_v1';
 const WARNING_WINDOW_DAYS = 14;
 const WARNING_WINDOW_MS = WARNING_WINDOW_DAYS * 24 * 60 * 60 * 1000;
 const WARNING_ESCALATION_THRESHOLD = 3;
@@ -127,6 +128,12 @@ const elBtnMenuClose = document.getElementById('btn-menu-close');
 const elHubMenuOverlay = document.getElementById('hub-menu-overlay');
 const elHubMenuBackdrop = document.getElementById('hub-menu-backdrop');
 const elHubMenuDrawer = document.getElementById('hub-menu-drawer');
+const elBtnThemeToggle = document.getElementById('btn-theme-toggle');
+const elThemeIconMoon = document.getElementById('theme-icon-moon');
+const elThemeIconSun = document.getElementById('theme-icon-sun');
+const elThemeStatusLabel = document.getElementById('theme-status-label');
+const elThemeToggleTrack = document.getElementById('theme-toggle-track');
+const elThemeToggleThumb = document.getElementById('theme-toggle-thumb');
 
 // Stow DOM
 const elStatCompliant = document.getElementById('stat-compliant');
@@ -450,14 +457,17 @@ function closeMenu() {
   }, 200);
 }
 
-function switchHubTab(tabId) {
-  state.activeTab = tabId;
+const VALID_HUB_TABS = ['tab-stow', 'tab-shoutouts', 'tab-ppe', 'tab-associates', 'tab-warnings'];
+
+function switchHubTab(tabId, { persist = true } = {}) {
+  const resolvedTab = VALID_HUB_TABS.includes(tabId) ? tabId : 'tab-stow';
+  state.activeTab = resolvedTab;
   document.querySelectorAll('.hub-panel').forEach((panel) => {
-    panel.classList.toggle('hidden', panel.id !== tabId);
+    panel.classList.toggle('hidden', panel.id !== resolvedTab);
   });
 
   document.querySelectorAll('.hub-tab-btn').forEach((btn) => {
-    const isTarget = btn.getAttribute('data-hub-tab') === tabId;
+    const isTarget = btn.getAttribute('data-hub-tab') === resolvedTab;
     btn.className = isTarget
       ? 'hub-tab-btn w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-left text-xs font-bold transition active:scale-[0.98] bg-slate-900 text-white shadow-sm'
       : 'hub-tab-btn w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-left text-xs font-bold transition active:scale-[0.98] text-slate-700 hover:bg-slate-100';
@@ -465,24 +475,31 @@ function switchHubTab(tabId) {
     else btn.removeAttribute('aria-current');
   });
 
-  const isStow = tabId === 'tab-stow';
+  const isStow = resolvedTab === 'tab-stow';
   elStowHeaderActions.classList.toggle('hidden', !isStow);
   elStowHeaderControls.classList.toggle('hidden', !isStow);
 
-  if (tabId === 'tab-stow') {
+  if (resolvedTab === 'tab-stow') {
     elHubSubtitle.textContent = 'Stow Cart & Jiffy Bin Audit (Clusters G → A)';
-  } else if (tabId === 'tab-shoutouts') {
+  } else if (resolvedTab === 'tab-shoutouts') {
     elHubSubtitle.textContent = 'Positive Safety Recognition & WHS Engagements';
     syncAutoPhaseUI();
-  } else if (tabId === 'tab-ppe') {
+  } else if (resolvedTab === 'tab-ppe') {
     elHubSubtitle.textContent = 'Cold Weather & Rain Jacket Inventory & Follow-Ups';
     renderPpeAll();
-  } else if (tabId === 'tab-associates') {
+  } else if (resolvedTab === 'tab-associates') {
     elHubSubtitle.textContent = 'Associate Names & Login IDs Directory';
     renderAssociates();
-  } else if (tabId === 'tab-warnings') {
+  } else if (resolvedTab === 'tab-warnings') {
     elHubSubtitle.textContent = 'Safety Infractions & 14-Day Warning Tracker';
     renderWarnings();
+  }
+
+  if (persist) {
+    saveLocalState();
+    try {
+      history.replaceState(null, '', `#${resolvedTab}`);
+    } catch (err) {}
   }
 }
 
@@ -501,6 +518,31 @@ document.querySelectorAll('.hub-tab-btn').forEach((btn) => {
     switchHubTab(btn.getAttribute('data-hub-tab'));
     closeMenu();
   });
+});
+
+function applyTheme(theme, persist = true) {
+  const isDark = theme === 'dark';
+  document.documentElement.classList.toggle('dark', isDark);
+  elBtnThemeToggle.setAttribute('aria-checked', String(isDark));
+  elThemeIconMoon.classList.toggle('hidden', isDark);
+  elThemeIconSun.classList.toggle('hidden', !isDark);
+  elThemeStatusLabel.textContent = isDark ? 'On' : 'Off';
+  elThemeToggleTrack.className = isDark
+    ? 'w-9 h-5 rounded-full bg-amber-400 p-0.5 flex items-center transition-colors'
+    : 'w-9 h-5 rounded-full bg-slate-300 p-0.5 flex items-center transition-colors';
+  elThemeToggleThumb.className = isDark
+    ? 'w-4 h-4 rounded-full bg-slate-900 shadow-sm transform translate-x-4 transition-transform'
+    : 'w-4 h-4 rounded-full bg-white shadow-sm transform translate-x-0 transition-transform';
+  if (persist) {
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, isDark ? 'dark' : 'light');
+    } catch (err) {}
+  }
+}
+
+elBtnThemeToggle.addEventListener('click', () => {
+  const nextTheme = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
+  applyTheme(nextTheme, true);
 });
 
 function showToast(message, allowUndo = false) {
@@ -571,14 +613,29 @@ function loadLocalState() {
       if (parsed && typeof parsed === 'object') {
         if (!isFirebaseConfigured && parsed.aisles) state.aisles = parsed.aisles;
         if (parsed.collapsed) state.collapsed = parsed.collapsed;
+        if (parsed.activeTab && VALID_HUB_TABS.includes(parsed.activeTab)) {
+          state.activeTab = parsed.activeTab;
+        }
       }
     }
   } catch (err) {}
+
+  const hashTab = window.location.hash.replace(/^#/, '');
+  if (VALID_HUB_TABS.includes(hashTab)) {
+    state.activeTab = hashTab;
+  }
 }
 
 function saveLocalState() {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ aisles: state.aisles, collapsed: state.collapsed }));
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        aisles: state.aisles,
+        collapsed: state.collapsed,
+        activeTab: state.activeTab,
+      })
+    );
   } catch (err) {}
 }
 
@@ -2291,16 +2348,25 @@ elWarnAlertModal.addEventListener('click', (e) => {
   if (e.target === elWarnAlertModal) closeWarnAlertModal();
 });
 
+window.addEventListener('hashchange', () => {
+  const hashTab = window.location.hash.replace(/^#/, '');
+  if (VALID_HUB_TABS.includes(hashTab) && hashTab !== state.activeTab) {
+    switchHubTab(hashTab, { persist: true });
+  }
+});
+
 // -----------------------------------------------------------------------
 // 11. INITIALIZATION
 // -----------------------------------------------------------------------
 loadLocalState();
 loadLocalAssociates();
 loadLocalWarnings();
+applyTheme(document.documentElement.classList.contains('dark') ? 'dark' : 'light', false);
 syncAutoPhaseUI();
 renderAll();
 renderShoutouts();
 renderPpeAll();
 renderAssociates();
 renderWarnings();
+switchHubTab(state.activeTab, { persist: true });
 initFirebaseSync();
