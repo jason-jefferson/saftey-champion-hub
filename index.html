@@ -597,6 +597,91 @@
 
     </section>
 
+    <!-- =================================================================== -->
+    <!-- TAB 6: END-OF-STOW AUDIT (AISLE CLEANLINESS & BAG ZIPPING GRADE)    -->
+    <!-- =================================================================== -->
+    <section id="tab-audit" class="hub-panel hidden space-y-3.5">
+
+      <!-- GRADE SCORECARD & REPORT ACTIONS -->
+      <div class="rounded-2xl bg-white border border-slate-200 shadow-sm overflow-hidden">
+        <div class="bg-slate-800 text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-extrabold">End-of-Stow Floor Grade</h2>
+            <p id="audit-progress-text" class="text-[11px] text-slate-300 font-medium">0 / 87 aisles audited</p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="btn-copy-audit" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-400 text-slate-950 hover:bg-amber-300 active:scale-95 transition">Copy Slack</button>
+            <button id="btn-reset-audit" type="button" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-white/15 text-white hover:bg-rose-600 active:scale-95 transition">Reset</button>
+          </div>
+        </div>
+
+        <div class="p-3.5 space-y-3">
+          <!-- 3 Letter Grade Cards (A–F) -->
+          <div class="grid grid-cols-3 gap-2">
+            <div id="audit-card-overall" class="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5 flex flex-col justify-between">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Overall</span>
+              <div class="flex items-baseline justify-between gap-1 mt-1">
+                <span id="audit-grade-overall" class="text-2xl sm:text-3xl font-extrabold text-slate-700 leading-none">--</span>
+                <span id="audit-pct-overall" class="text-[11px] font-bold text-slate-500">--%</span>
+              </div>
+            </div>
+
+            <div id="audit-card-clean" class="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5 flex flex-col justify-between">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Clean Aisles</span>
+              <div class="flex items-baseline justify-between gap-1 mt-1">
+                <span id="audit-grade-clean" class="text-2xl sm:text-3xl font-extrabold text-slate-700 leading-none">--</span>
+                <span id="audit-sub-clean" class="text-[11px] font-bold text-slate-500">0/0</span>
+              </div>
+            </div>
+
+            <div id="audit-card-bags" class="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5 flex flex-col justify-between">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Bag Zipping</span>
+              <div class="flex items-baseline justify-between gap-1 mt-1">
+                <span id="audit-grade-bags" class="text-2xl sm:text-3xl font-extrabold text-slate-700 leading-none">--</span>
+                <span id="audit-sub-bags" class="text-[11px] font-bold text-slate-500">--%</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Progress Bar -->
+          <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+            <div id="audit-progress-bar" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+
+          <!-- Quick Breakdown Pills -->
+          <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+            <span class="px-2 py-0.5 rounded-lg bg-rose-50 text-rose-700 border border-rose-200">Dirty Floor: <span id="audit-stat-dirty">0</span></span>
+            <span class="px-2 py-0.5 rounded-lg bg-sky-50 text-sky-700 border border-sky-200">Tidy Bags: <span id="audit-stat-tidy">0</span></span>
+            <span class="px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200">All Zipped: <span id="audit-stat-all-zip">0</span></span>
+            <span class="px-2 py-0.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200">Partial: <span id="audit-stat-partial">0</span></span>
+            <span class="px-2 py-0.5 rounded-lg bg-rose-50 text-rose-700 border border-rose-200">Open: <span id="audit-stat-open">0</span></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- CLUSTER FILTER & ISSUES ONLY BAR -->
+      <div class="rounded-2xl bg-white border border-slate-200 shadow-sm p-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
+        <div id="audit-cluster-pills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 w-full sm:w-auto"></div>
+        <button id="btn-audit-issues-only" type="button" aria-pressed="false" class="shrink-0 w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition active:scale-95 bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+          </svg>
+          <span>Issues Only</span>
+          <span id="audit-issues-count" class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-100 text-amber-900">0</span>
+        </button>
+      </div>
+
+      <!-- AUDIT CLUSTERS LIST -->
+      <div id="audit-clusters-container" class="space-y-4"></div>
+
+      <div id="audit-empty-state" class="hidden rounded-2xl bg-white border border-slate-200 p-8 text-center shadow-sm">
+        <h3 class="text-base font-extrabold text-slate-900">No Issues Found!</h3>
+        <p class="text-xs sm:text-sm text-slate-500 mt-1">No aisles match your current Issues Only filter.</p>
+        <button id="btn-audit-clear-filters" type="button" class="mt-4 px-4 py-2 rounded-xl text-xs font-bold bg-slate-900 text-white hover:bg-slate-800 active:scale-95 transition">Show All Aisles</button>
+      </div>
+
+    </section>
+
   </main>
 
   <!-- ===================================================================== -->
@@ -635,6 +720,16 @@
             <span class="truncate">Stow &amp; Jiffy</span>
           </span>
           <span id="tab-badge-stow" class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-400 text-slate-950 shrink-0">0%</span>
+        </button>
+
+        <button type="button" data-hub-tab="tab-audit" class="hub-tab-btn w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-left text-xs font-bold transition active:scale-[0.98] text-slate-700 hover:bg-slate-100">
+          <span class="flex items-center gap-2.5 min-w-0">
+            <svg class="w-4 h-4 shrink-0 opacity-85" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M11.35 3.836c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m8.9-4.414c.376.023.75.05 1.124.08 1.131.094 1.976 1.057 1.976 2.192V16.5A2.25 2.25 0 0118 18.75h-2.25m-7.5-10.5H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V18.75m-7.5-10.5h6.375c.621 0 1.125.504 1.125 1.125v9.375m-8.25-3l1.5 1.5 3-3.75" />
+            </svg>
+            <span class="truncate">End-of-Stow Audit</span>
+          </span>
+          <span id="tab-badge-audit" class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-slate-200 text-slate-700 shrink-0">--</span>
         </button>
 
         <button type="button" data-hub-tab="tab-shoutouts" class="hub-tab-btn w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-left text-xs font-bold transition active:scale-[0.98] text-slate-700 hover:bg-slate-100">
