@@ -19,6 +19,7 @@ let recognitions = [];
 let recognitionsColRef = null;
 let syncPhaseFn = null;
 
+/** Maps current local time-of-day to the active Delivery Station shift phase (Stow P1-P3 or Pick & Stage). */
 function detectCurrentPhase() {
   const now = new Date();
   const mins = now.getHours() * 60 + now.getMinutes();
@@ -150,6 +151,7 @@ export function init(root) {
     }
   });
 
+  /** Formats tonight's recognitions as either a Slack shoutout list or a grouped WHS engagement breakdown. */
   async function handleShoutoutCopy(mode) {
     if (recognitions.length === 0) return showToast('No recognitions logged yet tonight', false);
     const dateStr = getShiftDateKey();

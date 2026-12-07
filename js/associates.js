@@ -49,6 +49,10 @@ export function init(root) {
     elBtnCancelEditAssociate.classList.add('hidden');
   }
 
+  /**
+   * Renders the Associate Directory applying live search and the Incomplete Only
+   * filter, highlighting entries missing either a name or login/ID for follow-up.
+   */
   function renderAssociates() {
     const associates = getAssociates();
     const total = associates.length;
@@ -153,6 +157,7 @@ export function init(root) {
   }
   renderAssociatesFn = renderAssociates;
 
+  /** Validates form input, blocks duplicate logins/names, and either updates the edited associate or creates a new one. */
   async function handleSaveAssociate() {
     const name = elAssocName.value.trim();
     const login = elAssocLogin.value.trim();

@@ -61,6 +61,7 @@ export function init(root) {
     } catch (err) {}
   }
 
+  /** Persists aisle state locally and pushes the full aisle map to Firestore when syncToCloud is true. */
   async function saveState(syncToCloud = true) {
     saveLocal();
     if (!syncToCloud || !shiftDocRef) return;
@@ -83,6 +84,10 @@ export function init(root) {
     return (aisle.required && !s.cart && !s.declined) || (s.cart && !s.bin);
   }
 
+  /**
+   * Computes required compliance across Clusters G-C (1 compliant item per aisle
+   * once both Cart + Jiffy Bin are marked, or Declined) plus optional P2B extra carts.
+   */
   function calculateMetrics() {
     let totalRequired = 0, requiredCompliant = 0, missingCarts = 0, missingBins = 0, extraP2bCarts = 0;
     CLUSTERS.forEach((cluster) => {
@@ -99,6 +104,7 @@ export function init(root) {
     return { totalRequired, requiredCompliant, missingCarts, missingBins, extraP2bCarts };
   }
 
+  /** Builds a plain-text Slack audit summary listing compliance %, missing carts/bins, declines, and P2B extras. */
   function generateShiftSummary() {
     const m = calculateMetrics();
     const pct = m.totalRequired > 0 ? Math.round((m.requiredCompliant / m.totalRequired) * 100) : 0;
@@ -161,6 +167,7 @@ export function init(root) {
       : 'shrink-0 w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition active:scale-95 bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200';
   }
 
+  /** Renders one aisle row with color-coded status indicator and Cart / Jiffy Bin / Declined toggle buttons. */
   function buildAisleRowHTML(aisle) {
     const s = getAisleState(aisle.key);
     const needsBin = s.cart && !s.bin;
@@ -196,6 +203,7 @@ export function init(root) {
     `;
   }
 
+  /** Renders visible cluster cards with per-cluster readiness badges, Missing Only filtering, and collapse state. */
   function renderClusters() {
     const visibleClusters = CLUSTERS.filter((c) => activeCluster === 'ALL' || activeCluster === c.id);
     let renderedSections = 0;

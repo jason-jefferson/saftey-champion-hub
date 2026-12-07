@@ -64,6 +64,7 @@ export function init(root) {
     } catch (err) {}
   }
 
+  /** Persists audit progress to localStorage and mirrors to Firestore when endOfStowAudit rules allow writes. */
   async function saveAuditState(syncToCloud = true) {
     saveLocalAudit();
     if (!syncToCloud || !auditDocRef || !auditCloudEnabled) return;
@@ -149,6 +150,11 @@ export function init(root) {
     }
   }
 
+  /**
+   * Scores bag condition for a single aisle (0-100). Weights zipping at 60%
+   * (All=100, Partial=50, Open=0) and tidiness at 40% (Tidy=100, Messy=0),
+   * or falls back to whichever single check has been completed.
+   */
   function getAuditBagScore(s) {
     const hasTidy = s.bagsTidy === 'tidy' || s.bagsTidy === 'messy';
     const hasZip = s.bagsZipped === 'all' || s.bagsZipped === 'partial' || s.bagsZipped === 'open';
@@ -160,6 +166,7 @@ export function init(root) {
     return tidyScore;
   }
 
+  /** Averages aisle cleanliness (Yes=100, No=0) and bag score for an aisle, returning null if unchecked. */
   function getAuditAisleScore(s) {
     const cleanScore = s.clean === 'yes' ? 100 : (s.clean === 'no' ? 0 : null);
     const bagScore = getAuditBagScore(s);
@@ -169,6 +176,10 @@ export function init(root) {
     return null;
   }
 
+  /**
+   * Aggregates cleanliness, bag zipping/tidiness, and overall A-F grades across
+   * all clusters (or a single clusterId). Unchecked aisles are excluded from averages.
+   */
   function calculateAuditMetrics(clusterFilter = null) {
     let totalAisles = 0, auditedAisles = 0, issueAisles = 0;
     let cleanChecked = 0, cleanYes = 0, cleanNo = 0;
@@ -274,6 +285,7 @@ export function init(root) {
       : 'shrink-0 w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition active:scale-95 bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200';
   }
 
+  /** Builds an aisle audit row with its live letter grade and 1-tap Clean, Tidy, and Bag Zipping controls. */
   function buildAuditAisleRowHTML(aisle) {
     const s = getAuditAisleState(aisle.key);
     const score = getAuditAisleScore(s);
@@ -392,6 +404,7 @@ export function init(root) {
     renderAuditClusters();
   }
 
+  /** Builds a Slack-formatted end-of-stow report with overall/category/cluster grades and lists of flagged aisles. */
   function generateAuditSlackSummary() {
     const m = calculateAuditMetrics();
     const timestamp = new Date().toLocaleString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });

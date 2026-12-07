@@ -80,6 +80,7 @@ export function init(root) {
     }
   }
 
+  /** Calculates available stock for a jacket type/size by subtracting washed/damaged and currently unreturned units. */
   function getPpeCounts(type, size) {
     const slot = (ppeInventory[type] && ppeInventory[type][size]) || { total: 0, wash: 0 };
     const out = ppeCheckouts.filter(
@@ -89,6 +90,10 @@ export function init(root) {
     return { total: slot.total, wash: slot.wash, out, avail };
   }
 
+  /**
+   * Checks whether the entered associate (matching across name, login, and formatted
+   * directory aliases) has open unreturned follow-ups and displays a warning banner.
+   */
   function checkRepeatOffender(nameInput) {
     const clean = nameInput.trim().toLowerCase();
     if (!clean) {
@@ -114,6 +119,7 @@ export function init(root) {
     }
   }
 
+  /** Rebuilds PPE summary metrics, size availability pills, open follow-up tasks, active checkouts, and inventory grid. */
   function renderPpeAll() {
     const todayKey = getShiftDateKey();
     const activeOut = ppeCheckouts.filter((c) => c.status === 'out');
@@ -304,6 +310,7 @@ export function init(root) {
     }
   });
 
+  /** Marks a checked-out jacket as returned; if condition is 'wash', increments the wash/damage count in inventory. */
   async function handlePpeReturn(id, condition) {
     const item = ppeCheckouts.find((c) => c.id === id);
     if (!item) return;

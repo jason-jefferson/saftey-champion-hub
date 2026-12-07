@@ -155,6 +155,10 @@ export function escapeHtml(str) {
 let toastTimeout = null;
 let currentUndoHandler = null;
 
+/**
+ * Displays a temporary bottom toast notification (4s). When allowUndo is true
+ * and an onUndo callback is provided, shows an Undo button bound to that callback.
+ */
 export function showToast(message, allowUndo = false, onUndo = null) {
   if (toastTimeout) clearTimeout(toastTimeout);
   currentUndoHandler = allowUndo && typeof onUndo === 'function' ? onUndo : null;
@@ -177,6 +181,10 @@ elToastUndo.addEventListener('click', () => {
   }
 });
 
+/**
+ * Copies text using the async Clipboard API when in a secure context,
+ * falling back to a hidden textarea + execCommand for older/non-HTTPS browsers.
+ */
 export async function copyTextToClipboard(text) {
   if (navigator.clipboard && window.isSecureContext) {
     try {
@@ -242,6 +250,10 @@ export function setSyncStatus(mode, tooltip = '') {
   if (tooltip) elSyncStatusPill.setAttribute('title', tooltip);
 }
 
+/**
+ * Tracks in-flight Firestore writes via pendingWrites so the header status pill
+ * only returns to "Cloud Saved" once all concurrent writes finish.
+ */
 export function beginCloudWrite(label = 'Saving to Firestore...') {
   pendingWrites++;
   setSyncStatus('saving', label);
@@ -269,6 +281,10 @@ try {
   if (raw) cachedBadges = JSON.parse(raw) || {};
 } catch (err) {}
 
+/**
+ * Updates a hamburger menu item's badge and caches its latest value/style in
+ * localStorage so badges stay populated before lazy-loaded pages are opened.
+ */
 export function updateMenuBadge(tabId, text, className = null) {
   const cfg = PAGES[tabId];
   if (!cfg) return;
@@ -368,6 +384,10 @@ export function getAssociateMissingLabel(assoc) {
   return '';
 }
 
+/**
+ * Splits freeform associate input into { name, login }:
+ * "Name (login)" -> both fields, multi-word text -> name, single token -> login/ID.
+ */
 export function parseAssociateInput(raw) {
   const clean = (raw || '').trim();
   if (!clean) return { name: '', login: '' };
@@ -377,6 +397,10 @@ export function parseAssociateInput(raw) {
   return { name: '', login: clean };
 }
 
+/**
+ * Matches raw user input against the Associate Directory case-insensitively
+ * across full display label, login/ID, or name to prevent duplicate entries.
+ */
 export function findAssociateMatch(raw) {
   const clean = (raw || '').trim().toLowerCase();
   if (!clean) return null;
@@ -395,6 +419,10 @@ export function findAssociateMatch(raw) {
   }) || null;
 }
 
+/**
+ * Saves a new associate to Firestore when cloud sync is enabled; falls back to
+ * a local-* ID in localStorage if offline or blocked by Firestore security rules.
+ */
 export async function createAssociateRecord({ name = '', login = '' }) {
   const now = new Date().toISOString();
   const entry = { name: name.trim(), login: login.trim(), createdAt: now, updatedAt: now };
@@ -453,6 +481,10 @@ export async function deleteAssociateRecord(id) {
   notifyAssociateListeners();
 }
 
+/**
+ * Resolves input against the Associate Directory; if no match exists, parses
+ * and inserts a new directory record automatically and returns its canonical label.
+ */
 export async function ensureAssociateInDirectory(rawInput) {
   const clean = (rawInput || '').trim();
   if (!clean) return { label: '', associate: null, added: false };
@@ -463,6 +495,11 @@ export async function ensureAssociateInDirectory(rawInput) {
   return { label: formatAssociateLabel(created), associate: created, added: true };
 }
 
+/**
+ * Attaches a live searchable dropdown to an associate input field. Filters the
+ * directory by name or login, supports keyboard navigation (Arrows/Enter/Esc),
+ * and previews when an unrecognized input will be auto-added on submit.
+ */
 export function setupAssociateAutocomplete(inputEl, dropdownEl, onSelect) {
   let highlightedIndex = -1;
   let currentMatches = [];
@@ -644,6 +681,10 @@ const loadedPages = new Map();
 const loadingPages = new Map();
 let activeTab = 'tab-stow';
 
+/**
+ * Determines which page to show on startup: checks URL hash first, then
+ * saved localStorage tab (including legacy key), defaulting to Stow & Jiffy.
+ */
 function resolveInitialTab() {
   const hashTab = window.location.hash.replace(/^#/, '');
   if (VALID_HUB_TABS.includes(hashTab)) return hashTab;
@@ -663,6 +704,10 @@ function resolveInitialTab() {
   return 'tab-stow';
 }
 
+/**
+ * Lazily fetches a page's HTML partial and dynamically imports its JS module
+ * on first visit, deduplicating concurrent loads via loadingPages.
+ */
 async function ensurePageLoaded(tabId) {
   if (loadedPages.has(tabId)) return loadedPages.get(tabId);
   if (loadingPages.has(tabId)) return loadingPages.get(tabId);
@@ -697,6 +742,10 @@ async function ensurePageLoaded(tabId) {
   }
 }
 
+/**
+ * Navigates to a hub section: updates drawer/subtitle/URL hash, lazily loads
+ * the page if needed, hides sibling panels, and runs onHide/onShow lifecycle hooks.
+ */
 export async function switchHubTab(tabId, { persist = true } = {}) {
   const resolvedTab = VALID_HUB_TABS.includes(tabId) ? tabId : 'tab-stow';
   const prevTab = activeTab;
@@ -755,6 +804,10 @@ window.addEventListener('hashchange', () => {
 // =======================================================================
 // FIREBASE CORE BOOTSTRAP
 // =======================================================================
+/**
+ * Initializes the shared Firebase app + Firestore instance and subscribes to
+ * the global associates directory so autocomplete is live across all pages.
+ */
 function initFirebaseCore() {
   if (!isFirebaseConfigured) {
     setSyncStatus('config', 'Paste firebaseConfig to enable cloud persistence');

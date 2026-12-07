@@ -77,6 +77,7 @@ export function init(root) {
     } catch (err) {}
   }
 
+  /** Returns true if a warning's timestamp falls within the active 14-day rolling window. */
   function isWarningActive(warning, nowMs = Date.now()) {
     if (!warning || !warning.timestamp) return false;
     const ts = new Date(warning.timestamp).getTime();
@@ -102,6 +103,10 @@ export function init(root) {
     }
   }
 
+  /**
+   * Resolves a warning's associate string through the Associate Directory so
+   * entries logged under different aliases (e.g. login vs full name) tally together.
+   */
   function getAssociateCanonicalInfo(rawName) {
     const clean = (rawName || '').trim();
     const match = findAssociateMatch(clean);
@@ -109,6 +114,7 @@ export function init(root) {
     return { key: `raw:${clean.toLowerCase()}`, label: clean };
   }
 
+  /** Groups all active (<=14d) warnings into a Map keyed by canonical associate ID to compute live tallies. */
   function getActiveWarningsByAssociate(nowMs = Date.now()) {
     const map = new Map();
     warnings.forEach((w) => {
@@ -142,6 +148,7 @@ export function init(root) {
     return lines.join('\n');
   }
 
+  /** Opens the Manager Attention modal populated with an associate's active infractions and preps a Slack escalation report. */
   function openWarnAlertModal(label, activeList) {
     elWarnAlertAssociate.textContent = label;
     elWarnAlertCount.textContent = activeList.length;
@@ -170,6 +177,7 @@ export function init(root) {
     elWarnAlertModal.classList.remove('flex');
   }
 
+  /** Displays an inline caution/alert banner on the form showing the typed associate's current 14-day warning count. */
   function updateWarnAssociateAlert(rawInput) {
     const { label, warnings: activeList } = getActiveWarningsForAssociateInput(rawInput);
     if (!label || activeList.length === 0) {
@@ -191,6 +199,7 @@ export function init(root) {
     elWarnAssociateAlert.classList.remove('hidden');
   }
 
+  /** Saves a new warning to Firestore when available, falling back to a local-warn-* record in localStorage otherwise. */
   async function createWarningRecord(entry) {
     if (warningsColRef && warningsCloudEnabled) {
       try {
@@ -229,6 +238,10 @@ export function init(root) {
     renderWarnings();
   }
 
+  /**
+   * Re-renders warning metrics, the rose Manager Escalation card (for 3+ active
+   * warnings), menu alert badge, and the searchable Active/Expired/All log list.
+   */
   function renderWarnings() {
     const nowMs = Date.now();
     const activeWarnings = warnings.filter((w) => isWarningActive(w, nowMs));
