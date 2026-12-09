@@ -318,3 +318,29 @@ html.dark #toast {
   background-color: #1e293b;
   border-color: #475569;
 }
+
+/* End-of-Stow Audit Trend Chart */
+.audit-chart-grid {
+  stroke: #cbd5e1;
+}
+
+.audit-chart-label {
+  fill: #64748b;
+}
+
+.audit-chart-val {
+  fill: #1e293b;
+}
+
+html.dark .audit-chart-grid {
+  stroke: #334155;
+}
+
+html.dark .audit-chart-label {
+  fill: #94a3b8;
+}
+
+html.dark .audit-chart-val {
+  fill: #f1f5f9;
+}
+

@@ -51,6 +51,7 @@ const STORAGE_KEY = 'safety_champion_stow_cart_tracker_v1';
 const ASSOCIATES_STORAGE_KEY = 'safety_champion_associates_v1';
 const WARNINGS_STORAGE_KEY = 'safety_champion_warnings_v1';
 const AUDIT_STORAGE_KEY = 'safety_champion_end_of_stow_audit_v1';
+const AUDIT_HISTORY_STORAGE_KEY = 'safety_champion_end_of_stow_audit_history_v1';
 const THEME_STORAGE_KEY = 'safety_champion_theme_v1';
 const WARNING_WINDOW_DAYS = 14;
 const WARNING_WINDOW_MS = WARNING_WINDOW_DAYS * 24 * 60 * 60 * 1000;
@@ -90,6 +91,8 @@ let state = {
   auditCollapsed: {},
   auditCluster: 'ALL',
   auditIssuesOnly: false,
+  auditSubTab: 'current',
+  auditHistory: [],
   ppeInventory: JSON.parse(JSON.stringify(DEFAULT_PPE_INVENTORY)),
   ppeCheckouts: [],
   selectedPpeType: 'cold',
@@ -98,6 +101,8 @@ let state = {
 
 let previousAislesSnapshot = null;
 let previousAuditSnapshot = null;
+let previousAuditHistorySnapshot = null;
+let currentAuditExportPayload = null;
 let toastTimeout = null;
 let currentAlertReportText = '';
 
@@ -113,6 +118,8 @@ let warningsColRef = null;
 let warningsCloudEnabled = false;
 let auditDocRef = null;
 let auditCloudEnabled = false;
+let auditHistoryDocRef = null;
+let auditHistoryCloudEnabled = false;
 let pendingWrites = 0;
 
 // -----------------------------------------------------------------------
@@ -256,6 +263,7 @@ const elBtnCloseWarnAlert = document.getElementById('btn-close-warn-alert');
 
 // End-of-Stow Audit DOM
 const elAuditProgressText = document.getElementById('audit-progress-text');
+const elBtnSaveAuditShift = document.getElementById('btn-save-audit-shift');
 const elBtnCopyAudit = document.getElementById('btn-copy-audit');
 const elBtnResetAudit = document.getElementById('btn-reset-audit');
 const elAuditCardOverall = document.getElementById('audit-card-overall');
@@ -264,21 +272,75 @@ const elAuditPctOverall = document.getElementById('audit-pct-overall');
 const elAuditCardClean = document.getElementById('audit-card-clean');
 const elAuditGradeClean = document.getElementById('audit-grade-clean');
 const elAuditSubClean = document.getElementById('audit-sub-clean');
+const elAuditCardTidy = document.getElementById('audit-card-tidy');
+const elAuditGradeTidy = document.getElementById('audit-grade-tidy');
+const elAuditSubTidy = document.getElementById('audit-sub-tidy');
 const elAuditCardBags = document.getElementById('audit-card-bags');
 const elAuditGradeBags = document.getElementById('audit-grade-bags');
 const elAuditSubBags = document.getElementById('audit-sub-bags');
 const elAuditProgressBar = document.getElementById('audit-progress-bar');
 const elAuditStatDirty = document.getElementById('audit-stat-dirty');
 const elAuditStatTidy = document.getElementById('audit-stat-tidy');
+const elAuditStatMessy = document.getElementById('audit-stat-messy');
 const elAuditStatAllZip = document.getElementById('audit-stat-all-zip');
 const elAuditStatPartial = document.getElementById('audit-stat-partial');
 const elAuditStatOpen = document.getElementById('audit-stat-open');
+const elAuditVsLastPill = document.getElementById('audit-vs-last-pill');
+const elBtnAuditSubtabCurrent = document.getElementById('btn-audit-subtab-current');
+const elBtnAuditSubtabHistory = document.getElementById('btn-audit-subtab-history');
+const elAuditHistoryCountBadge = document.getElementById('audit-history-count-badge');
+const elAuditCurrentView = document.getElementById('audit-current-view');
+const elAuditHistoryView = document.getElementById('audit-history-view');
 const elAuditClusterPills = document.getElementById('audit-cluster-pills');
 const elBtnAuditIssuesOnly = document.getElementById('btn-audit-issues-only');
 const elAuditIssuesCount = document.getElementById('audit-issues-count');
 const elAuditClustersContainer = document.getElementById('audit-clusters-container');
 const elAuditEmptyState = document.getElementById('audit-empty-state');
 const elBtnAuditClearFilters = document.getElementById('btn-audit-clear-filters');
+
+// Audit History DOM
+const elAuditHistorySubtitle = document.getElementById('audit-history-subtitle');
+const elBtnExportAuditHistoryCsv = document.getElementById('btn-export-audit-history-csv');
+const elAuditHistCardAvg = document.getElementById('audit-hist-card-avg');
+const elAuditHistAvgGrade = document.getElementById('audit-hist-avg-grade');
+const elAuditHistAvgPct = document.getElementById('audit-hist-avg-pct');
+const elAuditHistCardTrend = document.getElementById('audit-hist-card-trend');
+const elAuditHistTrendVal = document.getElementById('audit-hist-trend-val');
+const elAuditHistTrendSub = document.getElementById('audit-hist-trend-sub');
+const elAuditHistCardBest = document.getElementById('audit-hist-card-best');
+const elAuditHistBestGrade = document.getElementById('audit-hist-best-grade');
+const elAuditHistBestPct = document.getElementById('audit-hist-best-pct');
+const elAuditTrendChartWrap = document.getElementById('audit-trend-chart-wrap');
+const elAuditTrendChart = document.getElementById('audit-trend-chart');
+const elAuditHistClustersWrap = document.getElementById('audit-hist-clusters-wrap');
+const elAuditHistClustersGrid = document.getElementById('audit-hist-clusters-grid');
+const elAuditHistoryList = document.getElementById('audit-history-list');
+const elAuditHistoryEmpty = document.getElementById('audit-history-empty');
+
+// Audit Save Shift Modal DOM
+const elAuditSaveModal = document.getElementById('audit-save-modal');
+const elBtnCloseAuditSaveX = document.getElementById('btn-close-audit-save-x');
+const elAuditSavePreview = document.getElementById('audit-save-preview');
+const elAuditSaveDate = document.getElementById('audit-save-date');
+const elAuditSaveLabel = document.getElementById('audit-save-label');
+const elAuditShiftChips = document.getElementById('audit-shift-chips');
+const elAuditSaveNote = document.getElementById('audit-save-note');
+const elAuditSaveResetAfter = document.getElementById('audit-save-reset-after');
+const elBtnCancelAuditSave = document.getElementById('btn-cancel-audit-save');
+const elBtnConfirmAuditSave = document.getElementById('btn-confirm-audit-save');
+
+// Audit Share / Export Modal DOM
+const elAuditExportModal = document.getElementById('audit-export-modal');
+const elAuditExportModalTitle = document.getElementById('audit-export-modal-title');
+const elAuditExportModalSub = document.getElementById('audit-export-modal-sub');
+const elBtnCloseAuditExportX = document.getElementById('btn-close-audit-export-x');
+const elAuditExportPreviewImg = document.getElementById('audit-export-preview-img');
+const elAuditExportCanvas = document.getElementById('audit-export-canvas');
+const elBtnAuditCopyGraphic = document.getElementById('btn-audit-copy-graphic');
+const elBtnAuditDownloadPng = document.getElementById('btn-audit-download-png');
+const elBtnAuditDownloadCsv = document.getElementById('btn-audit-download-csv');
+const elBtnAuditCopyCompactText = document.getElementById('btn-audit-copy-compact-text');
+const elAuditExportTextPreview = document.getElementById('audit-export-text-preview');
 
 // Modals & Toast DOM
 const elResetModal = document.getElementById('reset-modal');
@@ -726,6 +788,7 @@ function initFirebaseSync() {
     associatesColRef = collection(db, 'associates');
     warningsColRef = collection(db, 'safetyWarnings');
     auditDocRef = doc(db, 'endOfStowAudit', 'currentShift');
+    auditHistoryDocRef = doc(db, 'endOfStowAudit', 'history');
 
     // 1. Stow Tracker Listener
     onSnapshot(shiftDocRef, (snapshot) => {
@@ -825,6 +888,23 @@ function initFirebaseSync() {
       (err) => {
         console.warn('End-of-Stow Audit Firestore listener unavailable, using local storage:', err);
         auditCloudEnabled = false;
+      }
+    );
+
+    // 8. End-of-Stow Audit Shift History Listener
+    onSnapshot(
+      auditHistoryDocRef,
+      (snapshot) => {
+        auditHistoryCloudEnabled = true;
+        if (snapshot.exists() && Array.isArray(snapshot.data().entries)) {
+          state.auditHistory = sortAuditHistoryEntries(snapshot.data().entries);
+          saveLocalAuditHistory();
+        }
+        renderAuditAll();
+      },
+      (err) => {
+        console.warn('End-of-Stow Audit History Firestore listener unavailable, using local storage:', err);
+        auditHistoryCloudEnabled = false;
       }
     );
   } catch (err) {
@@ -1525,7 +1605,13 @@ elClustersContainer.addEventListener('click', (e) => {
 });
 
 elToastUndo.addEventListener('click', () => {
-  if (previousAuditSnapshot) {
+  if (previousAuditHistorySnapshot) {
+    state.auditHistory = previousAuditHistorySnapshot;
+    previousAuditHistorySnapshot = null;
+    saveAuditHistory();
+    renderAuditAll();
+    showToast('Saved shift restored', false);
+  } else if (previousAuditSnapshot) {
     state.auditAisles = previousAuditSnapshot;
     previousAuditSnapshot = null;
     saveAuditState();
@@ -1542,6 +1628,7 @@ elBtnCancelReset.addEventListener('click', () => { elResetModal.classList.add('h
 elBtnConfirmReset.addEventListener('click', () => {
   previousAislesSnapshot = JSON.parse(JSON.stringify(state.aisles));
   previousAuditSnapshot = null;
+  previousAuditHistorySnapshot = null;
   state.aisles = {}; saveState();
   elResetModal.classList.add('hidden'); elResetModal.classList.remove('flex');
   renderAll(); showToast('Shift checklist reset', true);
@@ -2455,8 +2542,95 @@ async function saveAuditState(syncToCloud = true) {
   }
 }
 
-function getAuditAisleState(key) {
-  return state.auditAisles[key] || { clean: null, bagsTidy: null, bagsZipped: null };
+function sortAuditHistoryEntries(entries) {
+  return [...(Array.isArray(entries) ? entries : [])].sort((a, b) => {
+    const dateCmp = String(b.shiftDate || '').localeCompare(String(a.shiftDate || ''));
+    if (dateCmp !== 0) return dateCmp;
+    return String(b.savedAt || '').localeCompare(String(a.savedAt || ''));
+  });
+}
+
+function loadLocalAuditHistory() {
+  try {
+    const raw = localStorage.getItem(AUDIT_HISTORY_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        state.auditHistory = sortAuditHistoryEntries(parsed);
+      }
+    }
+  } catch (err) {}
+}
+
+function saveLocalAuditHistory() {
+  try {
+    localStorage.setItem(AUDIT_HISTORY_STORAGE_KEY, JSON.stringify(state.auditHistory));
+  } catch (err) {}
+}
+
+async function saveAuditHistory(syncToCloud = true) {
+  state.auditHistory = sortAuditHistoryEntries(state.auditHistory);
+  saveLocalAuditHistory();
+  if (!syncToCloud || !auditHistoryDocRef || !auditHistoryCloudEnabled) return;
+  try {
+    await setDoc(
+      auditHistoryDocRef,
+      { entries: state.auditHistory, updatedAt: new Date().toISOString() },
+      { merge: false }
+    );
+  } catch (err) {
+    console.warn('Could not save End-of-Stow Audit History to Firestore, saved locally:', err);
+    auditHistoryCloudEnabled = false;
+  }
+}
+
+function encodeAuditAisles(aislesMap = state.auditAisles) {
+  const parts = [];
+  CLUSTERS.forEach((cluster) => {
+    cluster.aisles.forEach((aisle) => {
+      const s = (aislesMap && aislesMap[aisle.key]) || {};
+      const c = s.clean === 'yes' ? 'y' : (s.clean === 'no' ? 'n' : '-');
+      const t = s.bagsTidy === 'tidy' ? 't' : (s.bagsTidy === 'messy' ? 'm' : '-');
+      const z = s.bagsZipped === 'all' ? 'a' : (s.bagsZipped === 'partial' ? 'p' : (s.bagsZipped === 'open' ? 'o' : '-'));
+      parts.push(c + t + z);
+    });
+  });
+  return parts.join('');
+}
+
+function decodeAuditAisles(encoded) {
+  const map = {};
+  if (typeof encoded !== 'string' || encoded.length < 3) return map;
+  let idx = 0;
+  CLUSTERS.forEach((cluster) => {
+    cluster.aisles.forEach((aisle) => {
+      const chunk = encoded.slice(idx, idx + 3);
+      idx += 3;
+      if (chunk.length < 3) return;
+      const clean = chunk[0] === 'y' ? 'yes' : (chunk[0] === 'n' ? 'no' : null);
+      const bagsTidy = chunk[1] === 't' ? 'tidy' : (chunk[1] === 'm' ? 'messy' : null);
+      const bagsZipped = chunk[2] === 'a' ? 'all' : (chunk[2] === 'p' ? 'partial' : (chunk[2] === 'o' ? 'open' : null));
+      if (clean || bagsTidy || bagsZipped) {
+        map[aisle.key] = { clean, bagsTidy, bagsZipped };
+      }
+    });
+  });
+  return map;
+}
+
+function formatAuditDateLabel(dateStr, includeWeekday = false) {
+  if (!dateStr) return '';
+  const m = String(dateStr).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return dateStr;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  const opts = includeWeekday
+    ? { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }
+    : { month: 'short', day: 'numeric' };
+  return d.toLocaleDateString('en-US', opts);
+}
+
+function getAuditAisleState(key, aislesMap = state.auditAisles) {
+  return (aislesMap && aislesMap[key]) || { clean: null, bagsTidy: null, bagsZipped: null };
 }
 
 function isAuditAisleChecked(s) {
@@ -2529,71 +2703,94 @@ function getGradeTheme(letter) {
   }
 }
 
-function getAuditBagScore(s) {
-  const hasTidy = s.bagsTidy === 'tidy' || s.bagsTidy === 'messy';
-  const hasZip = s.bagsZipped === 'all' || s.bagsZipped === 'partial' || s.bagsZipped === 'open';
-  if (!hasTidy && !hasZip) return null;
-
-  const tidyScore = s.bagsTidy === 'tidy' ? 100 : 0;
-  const zipScore = s.bagsZipped === 'all' ? 100 : (s.bagsZipped === 'partial' ? 50 : 0);
-
-  if (hasTidy && hasZip) return Math.round(zipScore * 0.6 + tidyScore * 0.4);
-  if (hasZip) return zipScore;
-  return tidyScore;
+function getGradeCanvasColors(letter) {
+  switch (letter) {
+    case 'A':
+      return { bg: '#ecfdf5', border: '#a7f3d0', accent: '#10b981', text: '#047857', pillBg: '#10b981', pillText: '#ffffff' };
+    case 'B':
+      return { bg: '#f0f9ff', border: '#bae6fd', accent: '#0284c7', text: '#0369a1', pillBg: '#0284c7', pillText: '#ffffff' };
+    case 'C':
+      return { bg: '#fffbeb', border: '#fde68a', accent: '#f59e0b', text: '#b45309', pillBg: '#fbbf24', pillText: '#0f172a' };
+    case 'D':
+      return { bg: '#fef3c7', border: '#fcd34d', accent: '#d97706', text: '#92400e', pillBg: '#d97706', pillText: '#ffffff' };
+    case 'F':
+      return { bg: '#fff1f2', border: '#fecdd3', accent: '#e11d48', text: '#be123c', pillBg: '#e11d48', pillText: '#ffffff' };
+    default:
+      return { bg: '#f8fafc', border: '#cbd5e1', accent: '#64748b', text: '#475569', pillBg: '#64748b', pillText: '#ffffff' };
+  }
 }
 
-function getAuditAisleScore(s) {
-  const cleanScore = s.clean === 'yes' ? 100 : (s.clean === 'no' ? 0 : null);
-  const bagScore = getAuditBagScore(s);
-  if (cleanScore !== null && bagScore !== null) return Math.round((cleanScore + bagScore) / 2);
-  if (cleanScore !== null) return cleanScore;
-  if (bagScore !== null) return bagScore;
+function getAuditZipScore(s) {
+  if (s.bagsZipped === 'all') return 100;
+  if (s.bagsZipped === 'partial') return 50;
+  if (s.bagsZipped === 'open') return 0;
   return null;
 }
 
-function calculateAuditMetrics(clusterFilter = null) {
+function getAuditAisleScore(s) {
+  const scores = [];
+  if (s.clean === 'yes') scores.push(100);
+  else if (s.clean === 'no') scores.push(0);
+
+  if (s.bagsTidy === 'tidy') scores.push(100);
+  else if (s.bagsTidy === 'messy') scores.push(0);
+
+  const zipScore = getAuditZipScore(s);
+  if (zipScore !== null) scores.push(zipScore);
+
+  if (scores.length === 0) return null;
+  return Math.round(scores.reduce((sum, val) => sum + val, 0) / scores.length);
+}
+
+function calculateAuditMetrics(clusterFilter = null, aislesMap = state.auditAisles) {
   let totalAisles = 0;
   let auditedAisles = 0;
   let issueAisles = 0;
 
   let cleanChecked = 0, cleanYes = 0, cleanNo = 0;
-  let bagChecked = 0, bagScoreSum = 0;
-  let tidyCount = 0, messyCount = 0;
+  let tidyChecked = 0, tidyCount = 0, messyCount = 0;
+  let zipChecked = 0, zipScoreSum = 0;
   let allZipCount = 0, partialZipCount = 0, openZipCount = 0;
 
   const clusters = clusterFilter ? CLUSTERS.filter((c) => c.id === clusterFilter) : CLUSTERS;
   clusters.forEach((cluster) => {
     cluster.aisles.forEach((aisle) => {
       totalAisles++;
-      const s = getAuditAisleState(aisle.key);
+      const s = getAuditAisleState(aisle.key, aislesMap);
       if (isAuditAisleChecked(s)) auditedAisles++;
       if (hasAuditAisleIssue(s)) issueAisles++;
 
       if (s.clean === 'yes') { cleanChecked++; cleanYes++; }
       else if (s.clean === 'no') { cleanChecked++; cleanNo++; }
 
-      if (s.bagsTidy === 'tidy') tidyCount++;
-      else if (s.bagsTidy === 'messy') messyCount++;
+      if (s.bagsTidy === 'tidy') { tidyChecked++; tidyCount++; }
+      else if (s.bagsTidy === 'messy') { tidyChecked++; messyCount++; }
 
       if (s.bagsZipped === 'all') allZipCount++;
       else if (s.bagsZipped === 'partial') partialZipCount++;
       else if (s.bagsZipped === 'open') openZipCount++;
 
-      const bScore = getAuditBagScore(s);
-      if (bScore !== null) {
-        bagChecked++;
-        bagScoreSum += bScore;
+      const zScore = getAuditZipScore(s);
+      if (zScore !== null) {
+        zipChecked++;
+        zipScoreSum += zScore;
       }
     });
   });
 
   const cleanPct = cleanChecked > 0 ? Math.round((cleanYes / cleanChecked) * 100) : null;
-  const bagPct = bagChecked > 0 ? Math.round(bagScoreSum / bagChecked) : null;
+  const tidyPct = tidyChecked > 0 ? Math.round((tidyCount / tidyChecked) * 100) : null;
+  const zipPct = zipChecked > 0 ? Math.round(zipScoreSum / zipChecked) : null;
 
-  let overallPct = null;
-  if (cleanPct !== null && bagPct !== null) overallPct = Math.round((cleanPct + bagPct) / 2);
-  else if (cleanPct !== null) overallPct = cleanPct;
-  else if (bagPct !== null) overallPct = bagPct;
+  const availablePcts = [cleanPct, tidyPct, zipPct].filter((v) => v !== null);
+  const overallPct = availablePcts.length > 0
+    ? Math.round(availablePcts.reduce((sum, v) => sum + v, 0) / availablePcts.length)
+    : null;
+
+  const cleanGrade = scoreToLetterGrade(cleanPct);
+  const tidyGrade = scoreToLetterGrade(tidyPct);
+  const zipGrade = scoreToLetterGrade(zipPct);
+  const overallGrade = scoreToLetterGrade(overallPct);
 
   return {
     totalAisles,
@@ -2602,19 +2799,124 @@ function calculateAuditMetrics(clusterFilter = null) {
     cleanChecked,
     cleanYes,
     cleanNo,
-    bagChecked,
+    tidyChecked,
     tidyCount,
     messyCount,
+    zipChecked,
+    bagChecked: zipChecked,
     allZipCount,
     partialZipCount,
     openZipCount,
     cleanPct,
-    bagPct,
+    tidyPct,
+    zipPct,
+    bagPct: zipPct,
     overallPct,
-    cleanGrade: scoreToLetterGrade(cleanPct),
-    bagGrade: scoreToLetterGrade(bagPct),
-    overallGrade: scoreToLetterGrade(overallPct),
+    cleanGrade,
+    tidyGrade,
+    zipGrade,
+    bagGrade: zipGrade,
+    overallGrade,
   };
+}
+
+function getAuditIssueGroups(aislesMap = state.auditAisles) {
+  const groups = [];
+  CLUSTERS.forEach((cluster) => {
+    const items = [];
+    cluster.aisles.forEach((aisle) => {
+      const s = getAuditAisleState(aisle.key, aislesMap);
+      if (!hasAuditAisleIssue(s)) return;
+      const tags = [];
+      if (s.clean === 'no') tags.push('Dirty');
+      if (s.bagsTidy === 'messy') tags.push('Messy');
+      if (s.bagsZipped === 'partial') tags.push('Partial');
+      if (s.bagsZipped === 'open') tags.push('Open');
+      const score = getAuditAisleScore(s);
+      items.push({
+        key: aisle.key,
+        label: aisle.label,
+        pairLabel: aisle.pairLabel,
+        clusterId: cluster.id,
+        tags,
+        score,
+        grade: scoreToLetterGrade(score),
+      });
+    });
+    if (items.length > 0) {
+      groups.push({ clusterId: cluster.id, items });
+    }
+  });
+  return groups;
+}
+
+function buildAuditShiftRecord({ shiftDate, shiftLabel = '', note = '' }) {
+  const m = calculateAuditMetrics(null, state.auditAisles);
+  const clusterGrades = {};
+  CLUSTERS.forEach((c) => {
+    const cm = calculateAuditMetrics(c.id, state.auditAisles);
+    clusterGrades[c.id] = {
+      grade: cm.overallGrade,
+      pct: cm.overallPct,
+      cleanPct: cm.cleanPct,
+      tidyPct: cm.tidyPct,
+      zipPct: cm.zipPct,
+      audited: cm.auditedAisles,
+      total: cm.totalAisles,
+      issues: cm.issueAisles,
+    };
+  });
+
+  return {
+    id: `audit-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    shiftDate: shiftDate || getShiftDateKey(),
+    shiftLabel: (shiftLabel || '').trim(),
+    note: (note || '').trim(),
+    savedAt: new Date().toISOString(),
+    totalAisles: m.totalAisles,
+    auditedAisles: m.auditedAisles,
+    issueAisles: m.issueAisles,
+    overallPct: m.overallPct,
+    overallGrade: m.overallGrade,
+    cleanPct: m.cleanPct,
+    cleanGrade: m.cleanGrade,
+    cleanYes: m.cleanYes,
+    cleanNo: m.cleanNo,
+    cleanChecked: m.cleanChecked,
+    tidyChecked: m.tidyChecked,
+    tidyPct: m.tidyPct,
+    tidyGrade: m.tidyGrade,
+    tidyCount: m.tidyCount,
+    messyCount: m.messyCount,
+    zipChecked: m.zipChecked,
+    zipPct: m.zipPct,
+    zipGrade: m.zipGrade,
+    bagPct: m.zipPct,
+    bagGrade: m.zipGrade,
+    allZipCount: m.allZipCount,
+    partialZipCount: m.partialZipCount,
+    openZipCount: m.openZipCount,
+    clusterGrades,
+    aislesEncoded: encodeAuditAisles(state.auditAisles),
+  };
+}
+
+function getAuditEntrySubScores(entry) {
+  const tidyChecked = entry.tidyChecked ?? ((entry.tidyCount || 0) + (entry.messyCount || 0));
+  const tidyPct = entry.tidyPct !== undefined
+    ? entry.tidyPct
+    : (tidyChecked > 0 ? Math.round(((entry.tidyCount || 0) / tidyChecked) * 100) : null);
+  const tidyGrade = entry.tidyGrade || scoreToLetterGrade(tidyPct);
+
+  const zipChecked = entry.zipChecked ?? ((entry.allZipCount || 0) + (entry.partialZipCount || 0) + (entry.openZipCount || 0));
+  const zipPct = entry.zipPct !== undefined
+    ? entry.zipPct
+    : (zipChecked > 0
+      ? Math.round((((entry.allZipCount || 0) * 100) + ((entry.partialZipCount || 0) * 50)) / zipChecked)
+      : (entry.bagPct ?? null));
+  const zipGrade = entry.zipGrade || scoreToLetterGrade(zipPct);
+
+  return { tidyChecked, tidyPct, tidyGrade, zipChecked, zipPct, zipGrade };
 }
 
 function renderAuditDashboard() {
@@ -2640,13 +2942,21 @@ function renderAuditDashboard() {
   elAuditSubClean.className = cleanTheme.subText;
   elAuditSubClean.textContent = m.cleanChecked > 0 ? `${m.cleanYes}/${m.cleanChecked}` : '0/0';
 
-  // Bag Zipping & Tidiness Grade Tile
-  const bagTheme = getGradeTheme(m.bagGrade);
-  elAuditCardBags.className = bagTheme.card;
-  elAuditGradeBags.className = bagTheme.letterText;
-  elAuditGradeBags.textContent = m.bagGrade;
-  elAuditSubBags.className = bagTheme.subText;
-  elAuditSubBags.textContent = m.bagPct !== null ? `${m.bagPct}%` : '--%';
+  // Bag Tidiness Grade Tile
+  const tidyTheme = getGradeTheme(m.tidyGrade);
+  elAuditCardTidy.className = tidyTheme.card;
+  elAuditGradeTidy.className = tidyTheme.letterText;
+  elAuditGradeTidy.textContent = m.tidyGrade;
+  elAuditSubTidy.className = tidyTheme.subText;
+  elAuditSubTidy.textContent = m.tidyChecked > 0 ? `${m.tidyCount}/${m.tidyChecked}` : '0/0';
+
+  // Bag Zipping Grade Tile
+  const zipTheme = getGradeTheme(m.zipGrade);
+  elAuditCardBags.className = zipTheme.card;
+  elAuditGradeBags.className = zipTheme.letterText;
+  elAuditGradeBags.textContent = m.zipGrade;
+  elAuditSubBags.className = zipTheme.subText;
+  elAuditSubBags.textContent = m.zipPct !== null ? `${m.zipPct}%` : '--%';
 
   // Hamburger Menu Grade Badge
   elTabBadgeAudit.textContent = m.overallGrade;
@@ -2655,10 +2965,47 @@ function renderAuditDashboard() {
   // Quick Breakdown Counts
   elAuditStatDirty.textContent = m.cleanNo;
   elAuditStatTidy.textContent = m.tidyCount;
+  elAuditStatMessy.textContent = m.messyCount;
   elAuditStatAllZip.textContent = m.allZipCount;
   elAuditStatPartial.textContent = m.partialZipCount;
   elAuditStatOpen.textContent = m.openZipCount;
   elAuditIssuesCount.textContent = m.issueAisles;
+
+  // Live Comparison vs Last Saved Shift
+  const latestSaved = state.auditHistory.find((entry) => entry.overallPct !== null && entry.overallPct !== undefined);
+  if (latestSaved && m.overallPct !== null) {
+    const delta = m.overallPct - latestSaved.overallPct;
+    const sign = delta > 0 ? '+' : '';
+    const arrow = delta > 0 ? '▲' : (delta < 0 ? '▼' : '•');
+    let cls = 'bg-slate-100 text-slate-700 border-slate-200';
+    if (delta > 0) cls = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+    else if (delta < 0) cls = 'bg-rose-50 text-rose-700 border-rose-200';
+    elAuditVsLastPill.className = `px-2.5 py-0.5 rounded-lg text-[11px] font-extrabold border ${cls}`;
+    elAuditVsLastPill.textContent = `${arrow} ${sign}${delta}% vs last saved (${latestSaved.overallGrade} ${latestSaved.overallPct}%)`;
+  } else {
+    elAuditVsLastPill.classList.add('hidden');
+  }
+
+  // History sub-tab badge count
+  elAuditHistoryCountBadge.textContent = String(state.auditHistory.length);
+}
+
+function renderAuditSubTabs() {
+  const isHistory = state.auditSubTab === 'history';
+  elAuditCurrentView.classList.toggle('hidden', isHistory);
+  elAuditHistoryView.classList.toggle('hidden', !isHistory);
+
+  const activeCls = 'flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-extrabold transition active:scale-[0.98] bg-slate-900 text-white shadow-sm';
+  const idleCls = 'flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-extrabold transition active:scale-[0.98] text-slate-700 hover:bg-slate-100';
+
+  elBtnAuditSubtabCurrent.className = isHistory ? idleCls : activeCls;
+  elBtnAuditSubtabCurrent.setAttribute('aria-selected', String(!isHistory));
+  elBtnAuditSubtabHistory.className = isHistory ? activeCls : idleCls;
+  elBtnAuditSubtabHistory.setAttribute('aria-selected', String(isHistory));
+
+  elAuditHistoryCountBadge.className = isHistory
+    ? 'px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-400 text-slate-950'
+    : 'px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-slate-200 text-slate-700';
 }
 
 function renderAuditFilterBar() {
@@ -2799,49 +3146,1221 @@ function renderAuditClusters() {
   elAuditEmptyState.classList.toggle('hidden', renderedSections !== 0);
 }
 
-function renderAuditAll() {
-  renderAuditDashboard();
-  renderAuditFilterBar();
-  renderAuditClusters();
+function renderAuditTrendChart(entries) {
+  const recent = [...entries]
+    .filter((e) => e.overallPct !== null && e.overallPct !== undefined)
+    .slice(0, 14)
+    .reverse();
+
+  if (recent.length === 0) {
+    elAuditTrendChartWrap.classList.add('hidden');
+    elAuditTrendChart.innerHTML = '';
+    return;
+  }
+
+  elAuditTrendChartWrap.classList.remove('hidden');
+
+  const W = Math.max(540, recent.length * 56 + 64);
+  const H = 190;
+  const padL = 38;
+  const padR = 24;
+  const padT = 22;
+  const padB = 34;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+
+  const yMin = 40;
+  const yMax = 100;
+  const toY = (pct) => {
+    const clamped = Math.max(yMin, Math.min(yMax, pct));
+    return padT + ((yMax - clamped) / (yMax - yMin)) * plotH;
+  };
+  const toX = (i) => {
+    if (recent.length === 1) return padL + plotW / 2;
+    return padL + (i / (recent.length - 1)) * plotW;
+  };
+
+  const gridLevels = [100, 90, 80, 70, 60, 40];
+  const gridLines = gridLevels.map((lvl) => {
+    const y = toY(lvl);
+    const isGoal = lvl === 90;
+    return `
+      <line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}"
+        class="${isGoal ? '' : 'audit-chart-grid'}"
+        ${isGoal ? 'stroke="#10b981" stroke-dasharray="4 3" stroke-width="1.3" opacity="0.85"' : 'stroke-width="1" opacity="0.55"'} />
+      <text x="${padL - 6}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" font-size="10" font-weight="700"
+        class="${isGoal ? '' : 'audit-chart-label'}" ${isGoal ? 'fill="#10b981"' : ''}>${lvl}%</text>
+    `;
+  }).join('');
+
+  const buildPolyline = (getter) => {
+    const pts = [];
+    recent.forEach((entry, i) => {
+      const val = getter(entry);
+      if (val !== null && val !== undefined) {
+        pts.push(`${toX(i).toFixed(1)},${toY(val).toFixed(1)}`);
+      }
+    });
+    return pts;
+  };
+
+  const overallPts = buildPolyline((e) => e.overallPct);
+  const cleanPts = buildPolyline((e) => e.cleanPct);
+  const tidyPts = buildPolyline((e) => getAuditEntrySubScores(e).tidyPct);
+  const zipPts = buildPolyline((e) => getAuditEntrySubScores(e).zipPct);
+
+  let areaPath = '';
+  if (overallPts.length >= 2) {
+    const firstX = toX(0).toFixed(1);
+    const lastX = toX(recent.length - 1).toFixed(1);
+    const bottomY = (padT + plotH).toFixed(1);
+    areaPath = `<path d="M ${firstX},${bottomY} L ${overallPts.join(' L ')} L ${lastX},${bottomY} Z" fill="url(#auditTrendGrad)" />`;
+  }
+
+  const dotsAndLabels = recent.map((entry, i) => {
+    const x = toX(i);
+    const y = toY(entry.overallPct);
+    const c = getGradeCanvasColors(entry.overallGrade);
+    const shortDate = formatAuditDateLabel(entry.shiftDate, false);
+    const labelY = Math.max(12, y - 10);
+    return `
+      <g>
+        <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5" fill="${c.pillBg}" stroke="#ffffff" stroke-width="2" />
+        <text x="${x.toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="middle" font-size="10" font-weight="800" class="audit-chart-val">${entry.overallPct}%</text>
+        <text x="${x.toFixed(1)}" y="${(H - 12).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="700" class="audit-chart-label">${escapeHtml(shortDate)}</text>
+      </g>
+    `;
+  }).join('');
+
+  elAuditTrendChart.innerHTML = `
+    <svg viewBox="0 0 ${W} ${H}" class="w-full min-w-[440px] h-auto block" role="img" aria-label="Shift grade score trend chart">
+      <defs>
+        <linearGradient id="auditTrendGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#6366f1" stop-opacity="0.22" />
+          <stop offset="100%" stop-color="#6366f1" stop-opacity="0.01" />
+        </linearGradient>
+      </defs>
+      ${gridLines}
+      ${areaPath}
+      ${cleanPts.length >= 2 ? `<polyline fill="none" stroke="#10b981" stroke-width="1.6" stroke-dasharray="3 2" opacity="0.75" points="${cleanPts.join(' ')}" />` : ''}
+      ${tidyPts.length >= 2 ? `<polyline fill="none" stroke="#14b8a6" stroke-width="1.6" stroke-dasharray="3 2" opacity="0.75" points="${tidyPts.join(' ')}" />` : ''}
+      ${zipPts.length >= 2 ? `<polyline fill="none" stroke="#0ea5e9" stroke-width="1.6" stroke-dasharray="3 2" opacity="0.75" points="${zipPts.join(' ')}" />` : ''}
+      ${overallPts.length >= 2 ? `<polyline fill="none" stroke="#6366f1" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" points="${overallPts.join(' ')}" />` : ''}
+      ${dotsAndLabels}
+    </svg>
+  `;
 }
 
-function generateAuditSlackSummary() {
-  const m = calculateAuditMetrics();
-  const timestamp = new Date().toLocaleString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
-  const dirtyAisles = [], messyBagAisles = [], partialBagAisles = [], openBagAisles = [];
+function renderAuditHistory() {
+  const entries = state.auditHistory;
+  const count = entries.length;
+  elAuditHistoryEmpty.classList.toggle('hidden', count > 0);
+  elBtnExportAuditHistoryCsv.disabled = count === 0;
+  elBtnExportAuditHistoryCsv.classList.toggle('opacity-50', count === 0);
+  elBtnExportAuditHistoryCsv.classList.toggle('cursor-not-allowed', count === 0);
 
-  CLUSTERS.forEach((cluster) => {
-    cluster.aisles.forEach((aisle) => {
-      const s = getAuditAisleState(aisle.key);
-      if (s.clean === 'no') dirtyAisles.push(aisle.label);
-      if (s.bagsTidy === 'messy') messyBagAisles.push(aisle.label);
-      if (s.bagsZipped === 'partial') partialBagAisles.push(aisle.label);
-      if (s.bagsZipped === 'open') openBagAisles.push(aisle.label);
-    });
+  if (count === 0) {
+    elAuditHistorySubtitle.textContent = 'Save shift audits to track scores and improvement over time';
+    const defTheme = getGradeTheme('--');
+    elAuditHistCardAvg.className = defTheme.card;
+    elAuditHistAvgGrade.className = 'text-2xl font-extrabold text-slate-700 leading-none';
+    elAuditHistAvgGrade.textContent = '--';
+    elAuditHistAvgPct.className = defTheme.subText;
+    elAuditHistAvgPct.textContent = '--%';
+
+    elAuditHistCardTrend.className = defTheme.card;
+    elAuditHistTrendVal.className = 'text-xl sm:text-2xl font-extrabold text-slate-700 leading-none';
+    elAuditHistTrendVal.textContent = '--';
+    elAuditHistTrendSub.className = 'text-[10px] font-bold text-slate-500 truncate';
+    elAuditHistTrendSub.textContent = 'vs prev';
+
+    elAuditHistCardBest.className = defTheme.card;
+    elAuditHistBestGrade.className = 'text-2xl font-extrabold text-slate-700 leading-none';
+    elAuditHistBestGrade.textContent = '--';
+    elAuditHistBestPct.className = defTheme.subText;
+    elAuditHistBestPct.textContent = '--%';
+
+    elAuditTrendChartWrap.classList.add('hidden');
+    elAuditHistClustersWrap.classList.add('hidden');
+    elAuditHistoryList.innerHTML = '';
+    return;
+  }
+
+  elAuditHistorySubtitle.textContent = `${count} saved ${count === 1 ? 'shift' : 'shifts'} • Newest first`;
+
+  // Average Score KPI
+  const scored = entries.filter((e) => e.overallPct !== null && e.overallPct !== undefined);
+  const avgPct = scored.length > 0 ? Math.round(scored.reduce((acc, e) => acc + e.overallPct, 0) / scored.length) : null;
+  const avgGrade = scoreToLetterGrade(avgPct);
+  const avgTheme = getGradeTheme(avgGrade);
+  elAuditHistCardAvg.className = avgTheme.card;
+  elAuditHistAvgGrade.className = avgTheme.letterText.replace('sm:text-3xl', '');
+  elAuditHistAvgGrade.textContent = avgGrade;
+  elAuditHistAvgPct.className = avgTheme.subText;
+  elAuditHistAvgPct.textContent = avgPct !== null ? `${avgPct}%` : '--%';
+
+  // Recent Trend KPI (latest vs previous)
+  if (scored.length >= 2) {
+    const delta = scored[0].overallPct - scored[1].overallPct;
+    const sign = delta > 0 ? '+' : '';
+    const trendTheme = delta > 0 ? getGradeTheme('A') : (delta < 0 ? getGradeTheme('F') : getGradeTheme('--'));
+    elAuditHistCardTrend.className = trendTheme.card;
+    elAuditHistTrendVal.className = trendTheme.letterText.replace('text-2xl sm:text-3xl', 'text-xl sm:text-2xl');
+    elAuditHistTrendVal.textContent = delta === 0 ? '0%' : `${sign}${delta}%`;
+    elAuditHistTrendSub.className = trendTheme.subText.replace('text-[11px]', 'text-[10px]');
+    elAuditHistTrendSub.textContent = delta > 0 ? 'Improved' : (delta < 0 ? 'Dropped' : 'Steady');
+  } else {
+    const defTheme = getGradeTheme('--');
+    elAuditHistCardTrend.className = defTheme.card;
+    elAuditHistTrendVal.className = 'text-lg sm:text-xl font-extrabold text-slate-700 leading-none';
+    elAuditHistTrendVal.textContent = 'Baseline';
+    elAuditHistTrendSub.className = 'text-[10px] font-bold text-slate-500';
+    elAuditHistTrendSub.textContent = '1 shift';
+  }
+
+  // Best Shift KPI
+  let best = null;
+  scored.forEach((e) => {
+    if (!best || e.overallPct > best.overallPct) best = e;
+  });
+  const bestGrade = best ? best.overallGrade : '--';
+  const bestTheme = getGradeTheme(bestGrade);
+  elAuditHistCardBest.className = bestTheme.card;
+  elAuditHistBestGrade.className = bestTheme.letterText.replace('sm:text-3xl', '');
+  elAuditHistBestGrade.textContent = bestGrade;
+  elAuditHistBestPct.className = bestTheme.subText;
+  elAuditHistBestPct.textContent = best ? `${best.overallPct}%` : '--%';
+
+  // Render Trend Chart
+  renderAuditTrendChart(entries);
+
+  // Render Historical Cluster Averages
+  const clusterAvgs = CLUSTERS.map((c) => {
+    const vals = entries
+      .map((e) => e.clusterGrades && e.clusterGrades[c.id] && e.clusterGrades[c.id].pct)
+      .filter((v) => v !== null && v !== undefined);
+    const pct = vals.length > 0 ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : null;
+    return { id: c.id, pct, grade: scoreToLetterGrade(pct), count: vals.length };
   });
 
-  const fmt = (arr) => (arr.length > 0 ? arr.join(', ') : 'None');
+  if (clusterAvgs.some((c) => c.pct !== null)) {
+    elAuditHistClustersWrap.classList.remove('hidden');
+    elAuditHistClustersGrid.innerHTML = clusterAvgs.map((c) => {
+      const th = getGradeTheme(c.grade);
+      return `
+        <div class="${th.card} !px-2.5 !py-2">
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-[10px] font-extrabold uppercase text-slate-500">Cl. ${c.id}</span>
+            <span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold ${th.pill}">${c.grade}</span>
+          </div>
+          <span class="mt-1 text-xs font-extrabold ${th.subText}">${c.pct !== null ? `${c.pct}%` : '--'}</span>
+        </div>
+      `;
+    }).join('');
+  } else {
+    elAuditHistClustersWrap.classList.add('hidden');
+  }
+
+  // Render Shift History Cards
+  elAuditHistoryList.innerHTML = entries.map((entry, idx) => {
+    const prevEntry = entries[idx + 1] || null;
+    let deltaBadge = '';
+    if (prevEntry && entry.overallPct !== null && prevEntry.overallPct !== null) {
+      const d = entry.overallPct - prevEntry.overallPct;
+      const cls = d > 0
+        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+        : (d < 0 ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-slate-100 text-slate-600 border-slate-200');
+      const txt = d > 0 ? `▲ +${d}%` : (d < 0 ? `▼ ${d}%` : '• 0%');
+      deltaBadge = `<span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold border ${cls}">${txt}</span>`;
+    }
+
+    const sub = getAuditEntrySubScores(entry);
+    const overallTheme = getGradeTheme(entry.overallGrade);
+    const cleanTheme = getGradeTheme(entry.cleanGrade);
+    const tidyTheme = getGradeTheme(sub.tidyGrade);
+    const zipTheme = getGradeTheme(sub.zipGrade);
+    const pillColor = (th) => (
+      th.card.includes('emerald') ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+        : th.card.includes('sky') ? 'bg-sky-50 text-sky-700 border-sky-200'
+        : th.card.includes('amber') ? 'bg-amber-50 text-amber-800 border-amber-200'
+        : th.card.includes('rose') ? 'bg-rose-50 text-rose-700 border-rose-200'
+        : 'bg-slate-50 text-slate-600 border-slate-200'
+    );
+    const dateLabel = formatAuditDateLabel(entry.shiftDate, true);
+    const timeLabel = entry.savedAt
+      ? new Date(entry.savedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+      : '';
+
+    const clusterBadges = CLUSTERS.map((c) => {
+      const cg = entry.clusterGrades && entry.clusterGrades[c.id];
+      if (!cg || cg.grade === '--') return '';
+      const th = getGradeTheme(cg.grade);
+      return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-extrabold border border-slate-200 bg-slate-50 text-slate-700">${c.id}: <span class="px-1 rounded ${th.pill}">${cg.grade}</span></span>`;
+    }).filter(Boolean).join('');
+
+    return `
+      <article class="rounded-2xl bg-white border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-3.5 space-y-2.5">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-11 h-11 rounded-xl flex flex-col items-center justify-center shrink-0 font-extrabold ${overallTheme.pill}">
+                <span class="text-lg leading-none">${escapeHtml(entry.overallGrade)}</span>
+                <span class="text-[9px] leading-none mt-0.5 opacity-95">${entry.overallPct !== null ? `${entry.overallPct}%` : '--'}</span>
+              </div>
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <h4 class="text-sm font-extrabold text-slate-900">${escapeHtml(dateLabel)}</h4>
+                  ${entry.shiftLabel ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-indigo-50 text-indigo-700 border border-indigo-200">${escapeHtml(entry.shiftLabel)}</span>` : ''}
+                  ${deltaBadge}
+                </div>
+                <p class="text-[11px] text-slate-500 font-medium mt-0.5">
+                  Saved ${escapeHtml(timeLabel)} &bull; ${entry.auditedAisles}/${entry.totalAisles} aisles audited &bull; ${entry.issueAisles} ${entry.issueAisles === 1 ? 'issue' : 'issues'}
+                </p>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" data-hist-action="share" data-hist-id="${escapeHtml(entry.id)}" class="px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold bg-amber-400 text-slate-950 hover:bg-amber-300 active:scale-95 transition">Graphic / Share</button>
+              <button type="button" data-hist-action="csv" data-hist-id="${escapeHtml(entry.id)}" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 active:scale-95 transition">CSV</button>
+              <button type="button" data-hist-action="delete" data-hist-id="${escapeHtml(entry.id)}" aria-label="Delete saved shift" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 active:scale-95 transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+            <span class="px-2 py-0.5 rounded-lg border ${pillColor(cleanTheme)}">Clean: ${escapeHtml(entry.cleanGrade)} (${entry.cleanPct !== null ? `${entry.cleanPct}%` : '--'})</span>
+            <span class="px-2 py-0.5 rounded-lg border ${pillColor(tidyTheme)}">Tidiness: ${escapeHtml(sub.tidyGrade)} (${sub.tidyPct !== null ? `${sub.tidyPct}%` : '--'})</span>
+            <span class="px-2 py-0.5 rounded-lg border ${pillColor(zipTheme)}">Zipping: ${escapeHtml(sub.zipGrade)} (${sub.zipPct !== null ? `${sub.zipPct}%` : '--'})</span>
+            <span class="px-2 py-0.5 rounded-lg bg-slate-50 text-slate-600 border border-slate-200">Dirty: ${entry.cleanNo || 0} &bull; Messy: ${entry.messyCount || 0} &bull; Partial: ${entry.partialZipCount || 0} &bull; Open: ${entry.openZipCount || 0}</span>
+          </div>
+
+          ${clusterBadges ? `<div class="flex flex-wrap items-center gap-1.5">${clusterBadges}</div>` : ''}
+          ${entry.note ? `<p class="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 italic">&ldquo;${escapeHtml(entry.note)}&rdquo;</p>` : ''}
+        </div>
+      </article>
+    `;
+  }).join('');
+}
+
+function renderAuditAll() {
+  renderAuditDashboard();
+  renderAuditSubTabs();
+  renderAuditFilterBar();
+  renderAuditClusters();
+  renderAuditHistory();
+}
+
+// -----------------------------------------------------------------------
+// 11B. AUDIT EXPORT PAYLOADS, COMPACT SLACK TEXT, HIGH-DPI GRAPHIC & CSV
+// -----------------------------------------------------------------------
+function buildExportPayloadFromCurrent() {
+  const m = calculateAuditMetrics(null, state.auditAisles);
+  const clusterMetrics = CLUSTERS.map((c) => ({
+    id: c.id,
+    ...calculateAuditMetrics(c.id, state.auditAisles),
+  }));
+  const issueGroups = getAuditIssueGroups(state.auditAisles);
+  const latestSaved = state.auditHistory.find((e) => e.overallPct !== null && e.overallPct !== undefined);
+  const trendDelta = latestSaved && m.overallPct !== null ? m.overallPct - latestSaved.overallPct : null;
+  const shiftDate = getShiftDateKey();
+  const timestampLabel = new Date().toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  });
+
+  return {
+    source: 'current',
+    shiftDate,
+    shiftLabel: '',
+    note: '',
+    timestampLabel,
+    metrics: m,
+    clusterMetrics,
+    issueGroups,
+    aislesMap: state.auditAisles,
+    trendDelta,
+    prevLabel: latestSaved ? `prev (${formatAuditDateLabel(latestSaved.shiftDate, false)})` : '',
+  };
+}
+
+function buildExportPayloadFromRecord(record) {
+  const aislesMap = record.aislesEncoded ? decodeAuditAisles(record.aislesEncoded) : {};
+  const hasDecoded = Object.keys(aislesMap).length > 0;
+  const sub = getAuditEntrySubScores(record);
+  const m = hasDecoded
+    ? calculateAuditMetrics(null, aislesMap)
+    : {
+        totalAisles: record.totalAisles || 87,
+        auditedAisles: record.auditedAisles || 0,
+        issueAisles: record.issueAisles || 0,
+        cleanChecked: record.cleanChecked || 0,
+        cleanYes: record.cleanYes || 0,
+        cleanNo: record.cleanNo || 0,
+        tidyChecked: sub.tidyChecked,
+        tidyCount: record.tidyCount || 0,
+        messyCount: record.messyCount || 0,
+        zipChecked: sub.zipChecked,
+        bagChecked: sub.zipChecked,
+        allZipCount: record.allZipCount || 0,
+        partialZipCount: record.partialZipCount || 0,
+        openZipCount: record.openZipCount || 0,
+        cleanPct: record.cleanPct ?? null,
+        tidyPct: sub.tidyPct,
+        zipPct: sub.zipPct,
+        bagPct: sub.zipPct,
+        overallPct: record.overallPct ?? null,
+        cleanGrade: record.cleanGrade || '--',
+        tidyGrade: sub.tidyGrade,
+        zipGrade: sub.zipGrade,
+        bagGrade: sub.zipGrade,
+        overallGrade: record.overallGrade || '--',
+      };
+
+  const clusterMetrics = CLUSTERS.map((c) => {
+    if (hasDecoded) return { id: c.id, ...calculateAuditMetrics(c.id, aislesMap) };
+    const cg = (record.clusterGrades && record.clusterGrades[c.id]) || {};
+    return {
+      id: c.id,
+      totalAisles: cg.total ?? c.aisles.length,
+      auditedAisles: cg.audited ?? 0,
+      issueAisles: cg.issues ?? 0,
+      overallPct: cg.pct ?? null,
+      overallGrade: cg.grade || '--',
+      cleanPct: cg.cleanPct ?? null,
+      tidyPct: cg.tidyPct ?? null,
+      zipPct: cg.zipPct ?? cg.bagPct ?? null,
+    };
+  });
+
+  const idx = state.auditHistory.findIndex((e) => e.id === record.id);
+  const prevEntry = idx >= 0 ? state.auditHistory[idx + 1] : null;
+  const trendDelta = prevEntry && m.overallPct !== null && prevEntry.overallPct !== null
+    ? m.overallPct - prevEntry.overallPct
+    : null;
+
+  const savedTime = record.savedAt
+    ? new Date(record.savedAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })
+    : '';
+  const timestampLabel = `${formatAuditDateLabel(record.shiftDate, true)}${savedTime ? ` • ${savedTime}` : ''}`;
+
+  return {
+    source: 'history',
+    shiftDate: record.shiftDate || getShiftDateKey(),
+    shiftLabel: record.shiftLabel || '',
+    note: record.note || '',
+    timestampLabel,
+    metrics: m,
+    clusterMetrics,
+    issueGroups: hasDecoded ? getAuditIssueGroups(aislesMap) : [],
+    aislesMap,
+    trendDelta,
+    prevLabel: prevEntry ? `prev (${formatAuditDateLabel(prevEntry.shiftDate, false)})` : '',
+  };
+}
+
+function generateAuditCompactSlackText(payload) {
+  const m = payload.metrics;
+  const gradeIcon = (g) => (g === 'A' ? '🟢' : g === 'B' ? '🔵' : g === 'C' || g === 'D' ? '🟡' : g === 'F' ? '🔴' : '⚪');
+  const headerShift = payload.shiftLabel ? ` (${payload.shiftLabel})` : '';
+  const trendText = payload.trendDelta !== null
+    ? ` | Trend: ${payload.trendDelta > 0 ? `+${payload.trendDelta}%` : `${payload.trendDelta}%`}`
+    : '';
+
   const lines = [
-    `End-of-Stow Audit — Aisle Cleanliness & Bag Zipping (${timestamp})`,
-    `Overall Grade: ${m.overallGrade}${m.overallPct !== null ? ` (${m.overallPct}%)` : ''} | Audited: ${m.auditedAisles}/${m.totalAisles} aisles`,
-    `• Aisle Cleanliness: Grade ${m.cleanGrade}${m.cleanPct !== null ? ` (${m.cleanYes}/${m.cleanChecked} clean, ${m.cleanPct}%)` : ''}`,
-    `• Bag Zipping & Tidiness: Grade ${m.bagGrade}${m.bagPct !== null ? ` (${m.bagPct}%)` : ''} — Tidy: ${m.tidyCount}, Messy: ${m.messyCount} | All Zipped: ${m.allZipCount}, Partial: ${m.partialZipCount}, Open: ${m.openZipCount}`,
-    `Packages on Floor / Dirty Aisles (${dirtyAisles.length}): ${fmt(dirtyAisles)}`,
-    `Bags Not Tidy (${messyBagAisles.length}): ${fmt(messyBagAisles)}`,
-    `Partially Zipped Bags (${partialBagAisles.length}): ${fmt(partialBagAisles)}`,
-    `Open Bags (${openBagAisles.length}): ${fmt(openBagAisles)}`,
+    `*End-of-Stow Audit — ${formatAuditDateLabel(payload.shiftDate, false)}${headerShift}* (${m.auditedAisles}/${m.totalAisles} aisles)`,
+    `${gradeIcon(m.overallGrade)} *Overall: ${m.overallGrade}${m.overallPct !== null ? ` (${m.overallPct}%)` : ''}* | Clean: *${m.cleanGrade}* (${m.cleanPct !== null ? `${m.cleanPct}%` : '--'}) | Tidiness: *${m.tidyGrade}* (${m.tidyPct !== null ? `${m.tidyPct}%` : '--'}) | Zipping: *${m.zipGrade}* (${m.zipPct !== null ? `${m.zipPct}%` : '--'})${trendText}`,
   ];
 
-  const clusterGrades = CLUSTERS.map((c) => {
-    const cm = calculateAuditMetrics(c.id);
-    return cm.overallGrade !== '--' ? `${c.id}: ${cm.overallGrade}` : null;
-  }).filter(Boolean);
-  if (clusterGrades.length > 0) {
-    lines.push(`Cluster Grades: ${clusterGrades.join(' | ')}`);
+  const clusterLine = payload.clusterMetrics
+    .filter((cm) => cm.overallGrade !== '--')
+    .map((cm) => `${cm.id}: *${cm.overallGrade}* (${cm.overallPct}%)`)
+    .join(' • ');
+  if (clusterLine) {
+    lines.push(`*Clusters:* ${clusterLine}`);
+  }
+
+  if (m.issueAisles === 0) {
+    lines.push('*Issues:* None ✅');
+  } else {
+    lines.push(`*Issues (${m.issueAisles} aisles):* Dirty: ${m.cleanNo} | Messy: ${m.messyCount} | Partial: ${m.partialZipCount} | Open: ${m.openZipCount}`);
+    payload.issueGroups.forEach((grp) => {
+      const shown = grp.items.slice(0, 8).map((it) => `${it.pairLabel} (${it.tags.join('/')})`).join(', ');
+      const extra = grp.items.length > 8 ? ` +${grp.items.length - 8} more` : '';
+      lines.push(`• *Cluster ${grp.clusterId}:* ${shown}${extra}`);
+    });
+  }
+
+  if (payload.note) {
+    lines.push(`_Note: ${payload.note}_`);
   }
 
   return lines.join('\n');
 }
+
+function drawRoundedRect(ctx, x, y, w, h, r) {
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.arcTo(x + w, y, x + w, y + h, radius);
+  ctx.arcTo(x + w, y + h, x, y + h, radius);
+  ctx.arcTo(x, y + h, x, y, radius);
+  ctx.arcTo(x, y, x + w, y, radius);
+  ctx.closePath();
+}
+
+function wrapTokens(ctx, tokens, maxWidth, separator = '   •   ') {
+  const lines = [];
+  let current = '';
+  tokens.forEach((tok) => {
+    const candidate = current ? `${current}${separator}${tok}` : tok;
+    if (ctx.measureText(candidate).width <= maxWidth || !current) {
+      current = candidate;
+    } else {
+      lines.push(current);
+      current = tok;
+    }
+  });
+  if (current) lines.push(current);
+  return lines;
+}
+
+function renderAuditScorecardCanvas(payload) {
+  const canvas = elAuditExportCanvas;
+  const ctx = canvas.getContext('2d');
+  const W = 960;
+  const PAD = 28;
+  const INNER_W = W - PAD * 2;
+  const FONT = 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+
+  const m = payload.metrics;
+
+  // Pre-calculate wrapped issue rows so dynamic height fits snugly with zero clipping
+  ctx.font = `600 13px ${FONT}`;
+  const preparedIssueRows = payload.issueGroups.map((grp) => {
+    const tokens = grp.items.map((it) => `${it.pairLabel} [${it.tags.join(', ')}]`);
+    const wrapped = wrapTokens(ctx, tokens, INNER_W - 116, '  •  ');
+    const maxLines = 3;
+    const clipped = wrapped.length > maxLines;
+    const displayLines = clipped
+      ? [...wrapped.slice(0, maxLines - 1), `${wrapped[maxLines - 1]}  (+ more in CSV)`]
+      : wrapped;
+    return {
+      clusterId: grp.clusterId,
+      count: grp.items.length,
+      lines: displayLines,
+      rowH: Math.max(40, displayLines.length * 18 + 20),
+    };
+  });
+
+  // Compute total height
+  const headerH = 98;
+  const heroRowY = headerH + 22;
+  const heroH = 124;
+  const clusterHeaderY = heroRowY + heroH + 24;
+  const clusterRowY = clusterHeaderY + 22;
+  const clusterH = 98;
+  const issuesHeaderY = clusterRowY + clusterH + 24;
+  const issueCountersY = issuesHeaderY + 24;
+  const issueCountersH = 38;
+  const issueBodyY = issueCountersY + issueCountersH + 14;
+
+  let issueBodyH = 54;
+  if (preparedIssueRows.length > 0) {
+    issueBodyH = preparedIssueRows.reduce((sum, r) => sum + r.rowH + 8, 0) - 8;
+  }
+
+  let curY = issueBodyY + issueBodyH + 18;
+  const noteH = payload.note ? 44 : 0;
+  if (payload.note) curY += noteH + 14;
+  const footerH = 44;
+  const H = curY + footerH;
+
+  const SCALE = 2;
+  canvas.width = W * SCALE;
+  canvas.height = H * SCALE;
+  ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+
+  // Outer card background
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, W, H);
+
+  // 1. HEADER BANNER
+  const headerGrad = ctx.createLinearGradient(0, 0, W, headerH);
+  headerGrad.addColorStop(0, '#0f172a');
+  headerGrad.addColorStop(1, '#1e293b');
+  ctx.fillStyle = headerGrad;
+  ctx.fillRect(0, 0, W, headerH);
+
+  // Accent bar at bottom of header
+  ctx.fillStyle = '#fbbf24';
+  ctx.fillRect(0, headerH - 4, W, 4);
+
+  // Shield icon tile
+  drawRoundedRect(ctx, PAD, 22, 50, 50, 12);
+  ctx.fillStyle = 'rgba(251, 191, 36, 0.16)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(251, 191, 36, 0.45)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Shield vector inside tile
+  ctx.save();
+  ctx.translate(PAD + 25, 47);
+  ctx.strokeStyle = '#fbbf24';
+  ctx.lineWidth = 2.4;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(0, -13);
+  ctx.lineTo(11, -8);
+  ctx.lineTo(10, 3);
+  ctx.quadraticCurveTo(9, 11, 0, 15);
+  ctx.quadraticCurveTo(-9, 11, -10, 3);
+  ctx.lineTo(-11, -8);
+  ctx.closePath();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-4.5, 0.5);
+  ctx.lineTo(-1, 4);
+  ctx.lineTo(5.5, -3);
+  ctx.stroke();
+  ctx.restore();
+
+  // Title & Subtitle
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `800 22px ${FONT}`;
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillText('END-OF-STOW AUDIT SCORECARD', PAD + 66, 44);
+
+  const subParts = [
+    payload.timestampLabel,
+    payload.shiftLabel || null,
+    `${m.auditedAisles} / ${m.totalAisles} Aisles Audited`,
+  ].filter(Boolean);
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = `600 13px ${FONT}`;
+  ctx.fillText(subParts.join('  •  '), PAD + 66, 68);
+
+  // Right Header Badge (Trend Delta or Hub tag)
+  if (payload.trendDelta !== null) {
+    const isUp = payload.trendDelta > 0;
+    const isDown = payload.trendDelta < 0;
+    const arrow = isUp ? '▲' : (isDown ? '▼' : '•');
+    const sign = isUp ? '+' : '';
+    const badgeText = `${arrow} ${sign}${payload.trendDelta}% vs ${payload.prevLabel || 'last shift'}`;
+    ctx.font = `700 13px ${FONT}`;
+    const tw = ctx.measureText(badgeText).width + 26;
+    const bx = W - PAD - tw;
+    drawRoundedRect(ctx, bx, 30, tw, 34, 10);
+    ctx.fillStyle = isUp ? 'rgba(16, 185, 129, 0.22)' : (isDown ? 'rgba(244, 63, 94, 0.24)' : 'rgba(148, 163, 184, 0.22)');
+    ctx.fill();
+    ctx.strokeStyle = isUp ? '#34d399' : (isDown ? '#fb7185' : '#94a3b8');
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.fillStyle = isUp ? '#6ee7b7' : (isDown ? '#fda4af' : '#e2e8f0');
+    ctx.fillText(badgeText, bx + 13, 52);
+  } else {
+    const tagText = 'SAFETY CHAMPION HUB';
+    ctx.font = `800 11px ${FONT}`;
+    const tw = ctx.measureText(tagText).width + 22;
+    const bx = W - PAD - tw;
+    drawRoundedRect(ctx, bx, 32, tw, 30, 8);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+    ctx.fill();
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillText(tagText, bx + 11, 51);
+  }
+
+  // 2. FOUR HERO GRADE CARDS
+  const cardGap = 12;
+  const cardW = (INNER_W - cardGap * 3) / 4;
+  const heroCards = [
+    {
+      label: 'OVERALL GRADE',
+      grade: m.overallGrade,
+      pct: m.overallPct,
+      sub: m.overallPct !== null ? `${m.auditedAisles}/${m.totalAisles} aisles graded` : 'No aisles audited',
+    },
+    {
+      label: 'CLEAN AISLES',
+      grade: m.cleanGrade,
+      pct: m.cleanPct,
+      sub: `${m.cleanYes}/${m.cleanChecked} clean • ${m.cleanNo} dirty`,
+    },
+    {
+      label: 'BAG TIDINESS',
+      grade: m.tidyGrade,
+      pct: m.tidyPct,
+      sub: `${m.tidyCount}/${m.tidyChecked} tidy • ${m.messyCount} messy`,
+    },
+    {
+      label: 'BAG ZIPPING',
+      grade: m.zipGrade,
+      pct: m.zipPct,
+      sub: `All: ${m.allZipCount} • Part: ${m.partialZipCount} • Open: ${m.openZipCount}`,
+    },
+  ];
+
+  heroCards.forEach((card, i) => {
+    const cx = PAD + i * (cardW + cardGap);
+    const col = getGradeCanvasColors(card.grade);
+
+    drawRoundedRect(ctx, cx, heroRowY, cardW, heroH, 14);
+    ctx.fillStyle = col.bg;
+    ctx.fill();
+    ctx.strokeStyle = col.border;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Label
+    ctx.fillStyle = '#475569';
+    ctx.font = `800 10.5px ${FONT}`;
+    ctx.fillText(card.label, cx + 14, heroRowY + 24);
+
+    // Big Grade Letter + Pct
+    ctx.fillStyle = col.text;
+    ctx.font = `800 42px ${FONT}`;
+    ctx.fillText(card.grade, cx + 14, heroRowY + 73);
+
+    const pctStr = card.pct !== null ? `${card.pct}%` : '--%';
+    ctx.font = `800 20px ${FONT}`;
+    const pw = ctx.measureText(pctStr).width;
+    ctx.fillText(pctStr, cx + cardW - 14 - pw, heroRowY + 69);
+
+    // Progress Bar
+    const barX = cx + 14;
+    const barY = heroRowY + 86;
+    const barW = cardW - 28;
+    drawRoundedRect(ctx, barX, barY, barW, 7, 4);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.1)';
+    ctx.fill();
+    if (card.pct !== null && card.pct > 0) {
+      drawRoundedRect(ctx, barX, barY, Math.max(8, (barW * card.pct) / 100), 7, 4);
+      ctx.fillStyle = col.accent;
+      ctx.fill();
+    }
+
+    // Sub-stat
+    ctx.fillStyle = '#475569';
+    ctx.font = `600 10.5px ${FONT}`;
+    ctx.fillText(card.sub, cx + 14, heroRowY + 111);
+  });
+
+  // 3. CLUSTER SCORECARD GRID (G -> A)
+  ctx.fillStyle = '#0f172a';
+  ctx.font = `800 13px ${FONT}`;
+  ctx.fillText('CLUSTER SCORECARD (G → A)', PAD, clusterHeaderY + 12);
+
+  const clGap = 12;
+  const clW = (INNER_W - clGap * (payload.clusterMetrics.length - 1)) / payload.clusterMetrics.length;
+
+  payload.clusterMetrics.forEach((cm, i) => {
+    const x = PAD + i * (clW + clGap);
+    const col = getGradeCanvasColors(cm.overallGrade);
+
+    drawRoundedRect(ctx, x, clusterRowY, clW, clusterH, 12);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fill();
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    // Cluster Header
+    ctx.fillStyle = '#334155';
+    ctx.font = `800 13px ${FONT}`;
+    ctx.fillText(`Cluster ${cm.id}`, x + 12, clusterRowY + 24);
+
+    // Grade Pill
+    drawRoundedRect(ctx, x + clW - 38, clusterRowY + 10, 26, 22, 6);
+    ctx.fillStyle = col.pillBg;
+    ctx.fill();
+    ctx.fillStyle = col.pillText;
+    ctx.font = `800 13px ${FONT}`;
+    const gw = ctx.measureText(cm.overallGrade).width;
+    ctx.fillText(cm.overallGrade, x + clW - 25 - gw / 2, clusterRowY + 25.5);
+
+    // Percentage
+    ctx.fillStyle = col.text;
+    ctx.font = `800 22px ${FONT}`;
+    ctx.fillText(cm.overallPct !== null ? `${cm.overallPct}%` : '--', x + 12, clusterRowY + 56);
+
+    // Mini bar
+    const mbW = clW - 24;
+    drawRoundedRect(ctx, x + 12, clusterRowY + 65, mbW, 5, 3);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fill();
+    if (cm.overallPct !== null && cm.overallPct > 0) {
+      drawRoundedRect(ctx, x + 12, clusterRowY + 65, Math.max(6, (mbW * cm.overallPct) / 100), 5, 3);
+      ctx.fillStyle = col.accent;
+      ctx.fill();
+    }
+
+    // Issue count footer
+    const hasIssues = (cm.issueAisles || 0) > 0;
+    ctx.fillStyle = cm.auditedAisles === 0 ? '#94a3b8' : (hasIssues ? '#be123c' : '#047857');
+    ctx.font = `700 11px ${FONT}`;
+    const statusTxt = cm.auditedAisles === 0
+      ? 'Not audited'
+      : (hasIssues ? `${cm.issueAisles} ${cm.issueAisles === 1 ? 'issue' : 'issues'}` : 'All clean ✓');
+    ctx.fillText(statusTxt, x + 12, clusterRowY + 88);
+  });
+
+  // 4. ISSUES BREAKDOWN SECTION
+  ctx.fillStyle = '#0f172a';
+  ctx.font = `800 13px ${FONT}`;
+  ctx.fillText('ISSUES REQUIRING ATTENTION', PAD, issuesHeaderY + 12);
+
+  // 4 Summary Counter Chips
+  const counters = [
+    { label: 'Dirty Floor', val: m.cleanNo, bg: '#fff1f2', border: '#fecdd3', text: '#be123c' },
+    { label: 'Bags Not Tidy', val: m.messyCount, bg: '#fffbeb', border: '#fde68a', text: '#b45309' },
+    { label: 'Partial Zip', val: m.partialZipCount, bg: '#fffbeb', border: '#fde68a', text: '#b45309' },
+    { label: 'Open Bags', val: m.openZipCount, bg: '#fff1f2', border: '#fecdd3', text: '#be123c' },
+  ];
+  const cntGap = 12;
+  const cntW = (INNER_W - cntGap * 3) / 4;
+  counters.forEach((ct, i) => {
+    const x = PAD + i * (cntW + cntGap);
+    const active = ct.val > 0;
+    drawRoundedRect(ctx, x, issueCountersY, cntW, issueCountersH, 10);
+    ctx.fillStyle = active ? ct.bg : '#f8fafc';
+    ctx.fill();
+    ctx.strokeStyle = active ? ct.border : '#e2e8f0';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    ctx.fillStyle = active ? ct.text : '#64748b';
+    ctx.font = `700 12px ${FONT}`;
+    ctx.fillText(ct.label, x + 14, issueCountersY + 23);
+
+    const valStr = String(ct.val);
+    ctx.font = `800 16px ${FONT}`;
+    const vw = ctx.measureText(valStr).width;
+    ctx.fillText(valStr, x + cntW - 14 - vw, issueCountersY + 24);
+  });
+
+  // Issue Rows or All Clear Banner
+  if (preparedIssueRows.length === 0) {
+    drawRoundedRect(ctx, PAD, issueBodyY, INNER_W, 54, 12);
+    ctx.fillStyle = m.auditedAisles > 0 ? '#ecfdf5' : '#f8fafc';
+    ctx.fill();
+    ctx.strokeStyle = m.auditedAisles > 0 ? '#a7f3d0' : '#e2e8f0';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    ctx.fillStyle = m.auditedAisles > 0 ? '#047857' : '#64748b';
+    ctx.font = `700 14px ${FONT}`;
+    const msg = m.auditedAisles > 0
+      ? '✓  All audited aisles passed — no cleanliness or bag zipping issues found!'
+      : 'No aisles audited yet. Grade aisles on the floor to populate this scorecard.';
+    ctx.fillText(msg, PAD + 18, issueBodyY + 32);
+  } else {
+    let rowY = issueBodyY;
+    preparedIssueRows.forEach((row) => {
+      drawRoundedRect(ctx, PAD, rowY, INNER_W, row.rowH, 10);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fill();
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      // Cluster badge on left
+      drawRoundedRect(ctx, PAD + 10, rowY + 8, 84, 24, 6);
+      ctx.fillStyle = '#1e293b';
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `800 11.5px ${FONT}`;
+      ctx.fillText(`Cluster ${row.clusterId}`, PAD + 22, rowY + 24);
+
+      // Wrapped aisle tags
+      ctx.fillStyle = '#334155';
+      ctx.font = `600 12.5px ${FONT}`;
+      row.lines.forEach((line, li) => {
+        ctx.fillText(line, PAD + 106, rowY + 24 + li * 18);
+      });
+
+      rowY += row.rowH + 8;
+    });
+  }
+
+  // 5. OPTIONAL SHIFT NOTE
+  if (payload.note) {
+    const ny = issueBodyY + issueBodyH + 16;
+    drawRoundedRect(ctx, PAD, ny, INNER_W, noteH, 10);
+    ctx.fillStyle = '#eef2ff';
+    ctx.fill();
+    ctx.strokeStyle = '#c7d2fe';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = '#3730a3';
+    ctx.font = `700 12.5px ${FONT}`;
+    ctx.fillText(`Shift Note: ${payload.note}`, PAD + 14, ny + 26);
+  }
+
+  // 6. FOOTER
+  const footerY = H - footerH;
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(0, footerY, W, footerH);
+  ctx.strokeStyle = '#e2e8f0';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, footerY);
+  ctx.lineTo(W, footerY);
+  ctx.stroke();
+
+  ctx.fillStyle = '#64748b';
+  ctx.font = `600 11px ${FONT}`;
+  ctx.fillText('Safety Champion Hub  •  End-of-Stow Floor Audit', PAD, footerY + 26);
+
+  const scaleLegend = 'Grade Scale:  A ≥90%   B ≥80%   C ≥70%   D ≥60%   F <60%';
+  const lw = ctx.measureText(scaleLegend).width;
+  ctx.fillText(scaleLegend, W - PAD - lw, footerY + 26);
+
+  elAuditExportPreviewImg.src = canvas.toDataURL('image/png');
+}
+
+function csvCell(val) {
+  const str = val === null || val === undefined ? '' : String(val);
+  if (/[",\r\n]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+function triggerFileDownload(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function downloadAuditShiftCsv(payload) {
+  const m = payload.metrics;
+  const rows = [
+    ['End-of-Stow Audit Report'],
+    ['Shift Date', payload.shiftDate, 'Shift / Cycle', payload.shiftLabel || '—', 'Audited Aisles', `${m.auditedAisles}/${m.totalAisles}`],
+    [
+      'Overall Grade', m.overallGrade, 'Overall %', m.overallPct !== null ? `${m.overallPct}%` : '--',
+      'Clean Grade', m.cleanGrade, 'Clean %', m.cleanPct !== null ? `${m.cleanPct}%` : '--',
+      'Bag Tidiness Grade', m.tidyGrade, 'Bag Tidiness %', m.tidyPct !== null ? `${m.tidyPct}%` : '--',
+      'Bag Zipping Grade', m.zipGrade, 'Bag Zipping %', m.zipPct !== null ? `${m.zipPct}%` : '--',
+    ],
+    ['Dirty Floor', m.cleanNo, 'Bags Tidy', m.tidyCount, 'Bags Not Tidy', m.messyCount, 'All Zipped', m.allZipCount, 'Partial Zip', m.partialZipCount, 'Open Bags', m.openZipCount],
+  ];
+
+  if (payload.note) {
+    rows.push(['Shift Note', payload.note]);
+  }
+
+  rows.push([]);
+  rows.push(['Cluster Summary']);
+  rows.push(['Cluster', 'Grade', 'Overall %', 'Clean %', 'Bag Tidiness %', 'Bag Zipping %', 'Audited', 'Total Aisles', 'Issues']);
+  payload.clusterMetrics.forEach((cm) => {
+    rows.push([
+      `Cluster ${cm.id}`,
+      cm.overallGrade,
+      cm.overallPct !== null ? `${cm.overallPct}%` : '--',
+      cm.cleanPct !== null ? `${cm.cleanPct}%` : '--',
+      cm.tidyPct !== null ? `${cm.tidyPct}%` : '--',
+      cm.zipPct !== null ? `${cm.zipPct}%` : '--',
+      cm.auditedAisles,
+      cm.totalAisles,
+      cm.issueAisles,
+    ]);
+  });
+
+  rows.push([]);
+  rows.push(['Aisle-by-Aisle Breakdown']);
+  rows.push(['Cluster', 'Aisle', 'Clean Aisle', 'Bags Glance', 'Bag Zipping', 'Aisle Score %', 'Aisle Grade', 'Needs Attention']);
+  CLUSTERS.forEach((cluster) => {
+    cluster.aisles.forEach((aisle) => {
+      const s = getAuditAisleState(aisle.key, payload.aislesMap);
+      const score = getAuditAisleScore(s);
+      const grade = scoreToLetterGrade(score);
+      const cleanTxt = s.clean === 'yes' ? 'Yes' : (s.clean === 'no' ? 'No (Dirty)' : 'Unchecked');
+      const tidyTxt = s.bagsTidy === 'tidy' ? 'Tidy' : (s.bagsTidy === 'messy' ? 'Not Tidy' : 'Unchecked');
+      const zipTxt = s.bagsZipped === 'all' ? 'All Zipped' : (s.bagsZipped === 'partial' ? 'Partial' : (s.bagsZipped === 'open' ? 'Open' : 'Unchecked'));
+      rows.push([
+        cluster.id,
+        aisle.label,
+        cleanTxt,
+        tidyTxt,
+        zipTxt,
+        score !== null ? `${score}%` : '--',
+        grade,
+        hasAuditAisleIssue(s) ? 'Yes' : 'No',
+      ]);
+    });
+  });
+
+  const csvContent = '\uFEFF' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n');
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const suffix = payload.shiftLabel ? `-${payload.shiftLabel.toLowerCase().replace(/[^a-z0-9]+/g, '-')}` : '';
+  triggerFileDownload(blob, `end-of-stow-audit-${payload.shiftDate}${suffix}.csv`);
+  showToast('Audit spreadsheet (.csv) downloaded!', false);
+}
+
+function downloadAuditHistoryCsv() {
+  if (state.auditHistory.length === 0) {
+    showToast('No saved shifts to export yet', false);
+    return;
+  }
+
+  const header = [
+    'Shift Date',
+    'Shift / Cycle',
+    'Saved At',
+    'Overall Grade',
+    'Overall %',
+    'Clean Grade',
+    'Clean %',
+    'Bag Tidiness Grade',
+    'Bag Tidiness %',
+    'Bag Zipping Grade',
+    'Bag Zipping %',
+    'Audited Aisles',
+    'Total Aisles',
+    'Issue Aisles',
+    'Dirty Floor',
+    'Bags Not Tidy',
+    'Partial Zip',
+    'Open Bags',
+    ...CLUSTERS.flatMap((c) => [`Cluster ${c.id} Grade`, `Cluster ${c.id} %`]),
+    'Notes',
+  ];
+
+  const rows = [header];
+  state.auditHistory.forEach((e) => {
+    const sub = getAuditEntrySubScores(e);
+    rows.push([
+      e.shiftDate || '',
+      e.shiftLabel || '',
+      e.savedAt ? new Date(e.savedAt).toLocaleString('en-US') : '',
+      e.overallGrade || '--',
+      e.overallPct !== null && e.overallPct !== undefined ? `${e.overallPct}%` : '--',
+      e.cleanGrade || '--',
+      e.cleanPct !== null && e.cleanPct !== undefined ? `${e.cleanPct}%` : '--',
+      sub.tidyGrade || '--',
+      sub.tidyPct !== null && sub.tidyPct !== undefined ? `${sub.tidyPct}%` : '--',
+      sub.zipGrade || '--',
+      sub.zipPct !== null && sub.zipPct !== undefined ? `${sub.zipPct}%` : '--',
+      e.auditedAisles ?? 0,
+      e.totalAisles ?? 87,
+      e.issueAisles ?? 0,
+      e.cleanNo ?? 0,
+      e.messyCount ?? 0,
+      e.partialZipCount ?? 0,
+      e.openZipCount ?? 0,
+      ...CLUSTERS.flatMap((c) => {
+        const cg = e.clusterGrades && e.clusterGrades[c.id];
+        return [cg ? cg.grade : '--', cg && cg.pct !== null && cg.pct !== undefined ? `${cg.pct}%` : '--'];
+      }),
+      e.note || '',
+    ]);
+  });
+
+  const csvContent = '\uFEFF' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n');
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  triggerFileDownload(blob, `end-of-stow-audit-history-${getShiftDateKey()}.csv`);
+  showToast(`Exported ${state.auditHistory.length} shifts to CSV!`, false);
+}
+
+function openAuditExportModal(payload) {
+  currentAuditExportPayload = payload;
+  elAuditExportModalTitle.textContent = payload.source === 'history'
+    ? `Audit Scorecard — ${formatAuditDateLabel(payload.shiftDate, true)}`
+    : 'Share / Export Audit Scorecard';
+  elAuditExportModalSub.textContent = payload.shiftLabel
+    ? `${payload.shiftLabel} • Copy graphic straight into Slack or export CSV`
+    : 'Copy visual graphic straight into Slack or download a spreadsheet';
+
+  renderAuditScorecardCanvas(payload);
+  elAuditExportTextPreview.textContent = generateAuditCompactSlackText(payload);
+
+  elAuditExportModal.classList.remove('hidden');
+  elAuditExportModal.classList.add('flex');
+}
+
+function closeAuditExportModal() {
+  elAuditExportModal.classList.add('hidden');
+  elAuditExportModal.classList.remove('flex');
+}
+
+function getAuditCanvasPngBlob() {
+  return new Promise((resolve) => {
+    elAuditExportCanvas.toBlob((blob) => resolve(blob), 'image/png');
+  });
+}
+
+async function copyAuditGraphicToClipboard() {
+  if (!currentAuditExportPayload) return;
+  const blob = await getAuditCanvasPngBlob();
+  if (!blob) {
+    showToast('Could not generate scorecard image', false);
+    return;
+  }
+
+  if (navigator.clipboard && typeof navigator.clipboard.write === 'function' && typeof window.ClipboardItem === 'function') {
+    try {
+      await navigator.clipboard.write([new window.ClipboardItem({ 'image/png': blob })]);
+      showToast('Scorecard graphic copied — paste directly into Slack!', false);
+      return;
+    } catch (err) {
+      console.warn('Image clipboard write unavailable, falling back:', err);
+    }
+  }
+
+  const filename = `end-of-stow-audit-${currentAuditExportPayload.shiftDate}.png`;
+  const file = new File([blob], filename, { type: 'image/png' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: 'End-of-Stow Audit Scorecard' });
+      return;
+    } catch (err) {}
+  }
+
+  triggerFileDownload(blob, filename);
+  showToast('Browser blocked direct image copy — downloaded PNG instead!', false);
+}
+
+async function downloadAuditScorecardPng() {
+  if (!currentAuditExportPayload) return;
+  const blob = await getAuditCanvasPngBlob();
+  if (!blob) return;
+  const suffix = currentAuditExportPayload.shiftLabel
+    ? `-${currentAuditExportPayload.shiftLabel.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
+    : '';
+  triggerFileDownload(blob, `end-of-stow-audit-${currentAuditExportPayload.shiftDate}${suffix}.png`);
+  showToast('Scorecard PNG downloaded!', false);
+}
+
+function openAuditSaveModal() {
+  const m = calculateAuditMetrics();
+  if (m.auditedAisles === 0) {
+    showToast('Grade at least one aisle before saving a shift', false);
+    return;
+  }
+
+  const overallTheme = getGradeTheme(m.overallGrade);
+  elAuditSavePreview.innerHTML = `
+    <div class="flex items-center gap-2.5">
+      <div class="w-11 h-11 rounded-xl flex flex-col items-center justify-center font-extrabold ${overallTheme.pill}">
+        <span class="text-lg leading-none">${m.overallGrade}</span>
+        <span class="text-[9px] leading-none mt-0.5">${m.overallPct !== null ? `${m.overallPct}%` : '--'}</span>
+      </div>
+      <div>
+        <p class="text-xs font-extrabold text-slate-900">Overall Grade ${m.overallGrade} (${m.overallPct !== null ? `${m.overallPct}%` : '--'})</p>
+        <p class="text-[11px] text-slate-500 font-medium">Clean: ${m.cleanGrade} (${m.cleanPct !== null ? `${m.cleanPct}%` : '--'}) &bull; Tidiness: ${m.tidyGrade} (${m.tidyPct !== null ? `${m.tidyPct}%` : '--'}) &bull; Zipping: ${m.zipGrade} (${m.zipPct !== null ? `${m.zipPct}%` : '--'})</p>
+      </div>
+    </div>
+    <span class="px-2 py-1 rounded-lg text-[11px] font-extrabold bg-white border border-slate-200 text-slate-700 shrink-0">${m.auditedAisles}/${m.totalAisles}</span>
+  `;
+
+  elAuditSaveDate.value = getShiftDateKey();
+  elAuditSaveLabel.value = '';
+  elAuditSaveNote.value = '';
+  elAuditSaveResetAfter.checked = false;
+
+  elAuditSaveModal.classList.remove('hidden');
+  elAuditSaveModal.classList.add('flex');
+}
+
+function closeAuditSaveModal() {
+  elAuditSaveModal.classList.add('hidden');
+  elAuditSaveModal.classList.remove('flex');
+}
+
+// -----------------------------------------------------------------------
+// 11C. END-OF-STOW AUDIT EVENT LISTENERS
+// -----------------------------------------------------------------------
+elBtnAuditSubtabCurrent.addEventListener('click', () => {
+  state.auditSubTab = 'current';
+  renderAuditSubTabs();
+});
+
+elBtnAuditSubtabHistory.addEventListener('click', () => {
+  state.auditSubTab = 'history';
+  renderAuditSubTabs();
+  renderAuditHistory();
+});
+
+elBtnSaveAuditShift.addEventListener('click', openAuditSaveModal);
+elBtnCloseAuditSaveX.addEventListener('click', closeAuditSaveModal);
+elBtnCancelAuditSave.addEventListener('click', closeAuditSaveModal);
+elAuditSaveModal.addEventListener('click', (e) => {
+  if (e.target === elAuditSaveModal) closeAuditSaveModal();
+});
+
+elAuditShiftChips.addEventListener('click', (e) => {
+  const chip = e.target.closest('[data-shift-chip]');
+  if (!chip) return;
+  elAuditSaveLabel.value = chip.getAttribute('data-shift-chip') || '';
+});
+
+elBtnConfirmAuditSave.addEventListener('click', async () => {
+  const record = buildAuditShiftRecord({
+    shiftDate: elAuditSaveDate.value || getShiftDateKey(),
+    shiftLabel: elAuditSaveLabel.value,
+    note: elAuditSaveNote.value,
+  });
+
+  state.auditHistory = sortAuditHistoryEntries([record, ...state.auditHistory]);
+  await saveAuditHistory();
+
+  const shouldReset = elAuditSaveResetAfter.checked;
+  if (shouldReset) {
+    previousAuditSnapshot = JSON.parse(JSON.stringify(state.auditAisles));
+    previousAuditHistorySnapshot = null;
+    previousAislesSnapshot = null;
+    state.auditAisles = {};
+    await saveAuditState();
+  }
+
+  closeAuditSaveModal();
+  state.auditSubTab = 'history';
+  renderAuditAll();
+  showToast(
+    shouldReset
+      ? `Saved Grade ${record.overallGrade} (${record.overallPct}%) & cleared checklist!`
+      : `Saved shift grade ${record.overallGrade} (${record.overallPct}%) to History!`,
+    shouldReset
+  );
+});
+
+elBtnExportAuditHistoryCsv.addEventListener('click', downloadAuditHistoryCsv);
+
+elAuditHistoryList.addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-hist-action]');
+  if (!btn) return;
+  const action = btn.getAttribute('data-hist-action');
+  const id = btn.getAttribute('data-hist-id');
+  const record = state.auditHistory.find((entry) => entry.id === id);
+  if (!record) return;
+
+  if (action === 'share') {
+    openAuditExportModal(buildExportPayloadFromRecord(record));
+  } else if (action === 'csv') {
+    downloadAuditShiftCsv(buildExportPayloadFromRecord(record));
+  } else if (action === 'delete') {
+    previousAuditHistorySnapshot = JSON.parse(JSON.stringify(state.auditHistory));
+    previousAuditSnapshot = null;
+    previousAislesSnapshot = null;
+    state.auditHistory = state.auditHistory.filter((entry) => entry.id !== id);
+    await saveAuditHistory();
+    renderAuditAll();
+    showToast('Saved shift removed from history', true);
+  }
+});
 
 elAuditClusterPills.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-audit-cluster]');
@@ -2878,6 +4397,7 @@ elAuditClustersContainer.addEventListener('click', (e) => {
     const cluster = CLUSTERS.find((c) => c.id === cid);
     if (!cluster) return;
     previousAuditSnapshot = JSON.parse(JSON.stringify(state.auditAisles));
+    previousAuditHistorySnapshot = null;
     previousAislesSnapshot = null;
     cluster.aisles.forEach((a) => {
       state.auditAisles[a.key] = { clean: 'yes', bagsTidy: 'tidy', bagsZipped: 'all' };
@@ -2901,10 +4421,31 @@ elAuditClustersContainer.addEventListener('click', (e) => {
   renderAuditAll();
 });
 
-elBtnCopyAudit.addEventListener('click', async () => {
-  const text = generateAuditSlackSummary();
-  if (await copyTextToClipboard(text)) showToast('End-of-Stow audit report copied for Slack!', false);
+elBtnCopyAudit.addEventListener('click', () => {
+  openAuditExportModal(buildExportPayloadFromCurrent());
+});
+
+elBtnCloseAuditExportX.addEventListener('click', closeAuditExportModal);
+elAuditExportModal.addEventListener('click', (e) => {
+  if (e.target === elAuditExportModal) closeAuditExportModal();
+});
+elBtnAuditCopyGraphic.addEventListener('click', copyAuditGraphicToClipboard);
+elBtnAuditDownloadPng.addEventListener('click', downloadAuditScorecardPng);
+elBtnAuditDownloadCsv.addEventListener('click', () => {
+  if (currentAuditExportPayload) downloadAuditShiftCsv(currentAuditExportPayload);
+});
+elBtnAuditCopyCompactText.addEventListener('click', async () => {
+  if (!currentAuditExportPayload) return;
+  const text = generateAuditCompactSlackText(currentAuditExportPayload);
+  if (await copyTextToClipboard(text)) showToast('Compact Slack summary copied!', false);
   else openSummaryModal(text);
+});
+
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if (!elAuditSaveModal.classList.contains('hidden')) closeAuditSaveModal();
+    if (!elAuditExportModal.classList.contains('hidden')) closeAuditExportModal();
+  }
 });
 
 elBtnResetAudit.addEventListener('click', () => {
@@ -2913,6 +4454,7 @@ elBtnResetAudit.addEventListener('click', () => {
     return;
   }
   previousAuditSnapshot = JSON.parse(JSON.stringify(state.auditAisles));
+  previousAuditHistorySnapshot = null;
   previousAislesSnapshot = null;
   state.auditAisles = {};
   saveAuditState();
@@ -2927,6 +4469,7 @@ loadLocalState();
 loadLocalAssociates();
 loadLocalWarnings();
 loadLocalAudit();
+loadLocalAuditHistory();
 applyTheme(document.documentElement.classList.contains('dark') ? 'dark' : 'light', false);
 syncAutoPhaseUI();
 renderAll();
