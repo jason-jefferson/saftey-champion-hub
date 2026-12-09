@@ -344,3 +344,37 @@ html.dark .audit-chart-val {
   fill: #f1f5f9;
 }
 
+/* Quick Tab Bar & Semantic Teal/Purple Overrides */
+html.dark #menu-alert-dot {
+  --tw-ring-color: #0f172a;
+}
+
+html.dark .quick-tab-btn.bg-slate-900,
+html.dark .so-filter-btn.bg-slate-900,
+html.dark .warn-filter-btn.bg-slate-900 {
+  background-color: #334155;
+  border-color: #475569;
+  color: #f8fafc;
+}
+
+html.dark .bg-teal-50 {
+  background-color: rgba(20, 184, 166, 0.14);
+}
+
+html.dark .border-teal-200 {
+  border-color: rgba(20, 184, 166, 0.34);
+}
+
+html.dark .text-teal-700,
+html.dark .text-teal-800 {
+  color: #5eead4;
+}
+
+html.dark .bg-purple-50 {
+  background-color: rgba(168, 85, 247, 0.14);
+}
+
+html.dark .border-purple-200 {
+  border-color: rgba(168, 85, 247, 0.35);
+}
+
