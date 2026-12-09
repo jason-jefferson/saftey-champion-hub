@@ -378,3 +378,19 @@ html.dark .border-purple-200 {
   border-color: rgba(168, 85, 247, 0.35);
 }
 
+/* Sticky Bottom Quick-Dock & Scroll Offset */
+.hub-panel {
+  scroll-margin-top: 7.5rem;
+}
+
+#bottom-quick-dock {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+html.dark #bottom-quick-dock-card {
+  background-color: rgba(15, 23, 42, 0.96);
+  border-color: #334155;
+  box-shadow: 0 -10px 30px -10px rgba(0, 0, 0, 0.7);
+}
+
+

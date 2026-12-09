@@ -104,6 +104,7 @@ let state = {
   ppeCheckouts: [],
   selectedPpeType: 'cold',
   selectedPpeSize: 'L',
+  bottomDockOpen: false,
 };
 
 let pendingUndoCallback = null;
@@ -416,6 +417,65 @@ const elToast = document.getElementById('toast');
 const elToastMessage = document.getElementById('toast-message');
 const elToastUndo = document.getElementById('toast-undo');
 
+// Sticky Bottom Quick-Dock DOM
+const elBottomQuickDock = document.getElementById('bottom-quick-dock');
+const elDockExpandedPanel = document.getElementById('dock-expanded-panel');
+const elDockStowPanel = document.getElementById('dock-stow-panel');
+const elDockStowCompliant = document.getElementById('dock-stow-compliant');
+const elDockStowPct = document.getElementById('dock-stow-pct');
+const elDockStowMissingCarts = document.getElementById('dock-stow-missing-carts');
+const elDockStowMissingBins = document.getElementById('dock-stow-missing-bins');
+const elDockStowP2b = document.getElementById('dock-stow-p2b');
+const elDockStowBar = document.getElementById('dock-stow-bar');
+const elDockStowClusters = document.getElementById('dock-stow-clusters');
+const elBtnDockStowMissing = document.getElementById('btn-dock-stow-missing');
+const elDockStowMissingCount = document.getElementById('dock-stow-missing-count');
+const elBtnDockStowExport = document.getElementById('btn-dock-stow-export');
+const elBtnDockScrollTopStow = document.getElementById('btn-dock-scroll-top-stow');
+
+const elDockAuditPanel = document.getElementById('dock-audit-panel');
+const elDockAuditCardOverall = document.getElementById('dock-audit-card-overall');
+const elDockAuditOverall = document.getElementById('dock-audit-overall');
+const elDockAuditOverallPct = document.getElementById('dock-audit-overall-pct');
+const elDockAuditCardClean = document.getElementById('dock-audit-card-clean');
+const elDockAuditClean = document.getElementById('dock-audit-clean');
+const elDockAuditCleanSub = document.getElementById('dock-audit-clean-sub');
+const elDockAuditCardTidy = document.getElementById('dock-audit-card-tidy');
+const elDockAuditTidy = document.getElementById('dock-audit-tidy');
+const elDockAuditTidySub = document.getElementById('dock-audit-tidy-sub');
+const elDockAuditCardZip = document.getElementById('dock-audit-card-zip');
+const elDockAuditZip = document.getElementById('dock-audit-zip');
+const elDockAuditZipPct = document.getElementById('dock-audit-zip-pct');
+const elDockAuditBar = document.getElementById('dock-audit-bar');
+const elDockAuditDirty = document.getElementById('dock-audit-dirty');
+const elDockAuditMessy = document.getElementById('dock-audit-messy');
+const elDockAuditPartial = document.getElementById('dock-audit-partial');
+const elDockAuditOpen = document.getElementById('dock-audit-open');
+const elDockAuditClusters = document.getElementById('dock-audit-clusters');
+const elBtnDockAuditUnchecked = document.getElementById('btn-dock-audit-unchecked');
+const elDockAuditUncheckedCount = document.getElementById('dock-audit-unchecked-count');
+const elBtnDockAuditIssues = document.getElementById('btn-dock-audit-issues');
+const elDockAuditIssuesCount = document.getElementById('dock-audit-issues-count');
+const elBtnDockAuditSave = document.getElementById('btn-dock-audit-save');
+const elBtnDockAuditExport = document.getElementById('btn-dock-audit-export');
+const elBtnDockScrollTopAudit = document.getElementById('btn-dock-scroll-top-audit');
+
+const elBtnDockToggle = document.getElementById('btn-dock-toggle');
+const elDockBarStow = document.getElementById('dock-bar-stow');
+const elDockBarStowPct = document.getElementById('dock-bar-stow-pct');
+const elDockBarStowFrac = document.getElementById('dock-bar-stow-frac');
+const elDockBarStowMissing = document.getElementById('dock-bar-stow-missing');
+const elDockBarAudit = document.getElementById('dock-bar-audit');
+const elDockBarAuditGrade = document.getElementById('dock-bar-audit-grade');
+const elDockBarAuditProg = document.getElementById('dock-bar-audit-prog');
+const elDockBarAuditIssues = document.getElementById('dock-bar-audit-issues');
+const elBtnDockBarQuickFilter = document.getElementById('btn-dock-bar-quick-filter');
+const elDockBarQuickFilterLabel = document.getElementById('dock-bar-quick-filter-label');
+const elDockBarQuickFilterCount = document.getElementById('dock-bar-quick-filter-count');
+const elBtnDockTogglePill = document.getElementById('btn-dock-toggle-pill');
+const elDockToggleLabel = document.getElementById('dock-toggle-label');
+const elDockChevron = document.getElementById('dock-chevron');
+
 // -----------------------------------------------------------------------
 // 4. SHARED HELPERS & TAB SWITCHING
 // -----------------------------------------------------------------------
@@ -694,14 +754,318 @@ function switchHubTab(tabId, { persist = true } = {}) {
     renderWarnings();
   }
 
-  window.scrollTo({ top: 0, behavior: 'auto' });
-
   if (persist) {
     saveLocalState();
     try {
       history.replaceState(null, '', `#${resolvedTab}`);
     } catch (err) {}
   }
+
+  window.scrollTo({ top: 0, behavior: 'auto' });
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'auto' }));
+  }
+
+  state.bottomDockOpen = false;
+  renderBottomDock();
+}
+
+function getCompactGradeCardClasses(letter) {
+  switch (letter) {
+    case 'A':
+      return { card: 'rounded-xl bg-emerald-50 border border-emerald-200 px-2 py-1.5', letter: 'text-sm font-extrabold text-emerald-700 leading-none', sub: 'text-[10px] font-bold text-emerald-700' };
+    case 'B':
+      return { card: 'rounded-xl bg-sky-50 border border-sky-200 px-2 py-1.5', letter: 'text-sm font-extrabold text-sky-700 leading-none', sub: 'text-[10px] font-bold text-sky-700' };
+    case 'C':
+      return { card: 'rounded-xl bg-amber-50 border border-amber-200 px-2 py-1.5', letter: 'text-sm font-extrabold text-amber-700 leading-none', sub: 'text-[10px] font-bold text-amber-800' };
+    case 'D':
+      return { card: 'rounded-xl bg-amber-100 border border-amber-300 px-2 py-1.5', letter: 'text-sm font-extrabold text-amber-900 leading-none', sub: 'text-[10px] font-bold text-amber-900' };
+    case 'F':
+      return { card: 'rounded-xl bg-rose-50 border border-rose-200 px-2 py-1.5', letter: 'text-sm font-extrabold text-rose-700 leading-none', sub: 'text-[10px] font-bold text-rose-700' };
+    default:
+      return { card: 'rounded-xl bg-slate-50 border border-slate-200 px-2 py-1.5', letter: 'text-sm font-extrabold text-slate-700 leading-none', sub: 'text-[10px] font-bold text-slate-500' };
+  }
+}
+
+function renderBottomDock() {
+  if (!elBottomQuickDock) return;
+  const isStow = state.activeTab === 'tab-stow';
+  const isAuditCurrent = state.activeTab === 'tab-audit' && state.auditSubTab === 'current';
+  const shouldShow = isStow || isAuditCurrent;
+
+  elBottomQuickDock.classList.toggle('hidden', !shouldShow);
+  if (!shouldShow) return;
+
+  const isOpen = Boolean(state.bottomDockOpen);
+  if (elDockExpandedPanel) elDockExpandedPanel.classList.toggle('hidden', !isOpen);
+  if (elBtnDockToggle) elBtnDockToggle.setAttribute('aria-expanded', String(isOpen));
+  if (elDockToggleLabel) elDockToggleLabel.textContent = isOpen ? 'Hide' : 'Preview';
+  if (elDockChevron) elDockChevron.classList.toggle('rotate-180', isOpen);
+
+  if (elDockStowPanel) elDockStowPanel.classList.toggle('hidden', !isStow);
+  if (elDockAuditPanel) elDockAuditPanel.classList.toggle('hidden', !isAuditCurrent);
+  if (elDockBarStow) elDockBarStow.classList.toggle('hidden', !isStow);
+  if (elDockBarAudit) elDockBarAudit.classList.toggle('hidden', !isAuditCurrent);
+
+  const pillOptions = ['ALL', ...CLUSTERS.map((c) => c.id)];
+
+  if (isStow) {
+    const m = calculateMetrics();
+    const pct = m.totalRequired > 0 ? Math.round((m.requiredCompliant / m.totalRequired) * 100) : 0;
+    const missingTotal = CLUSTERS.reduce(
+      (sum, cluster) => sum + cluster.aisles.filter((a) => isAisleMissing(a)).length,
+      0
+    );
+
+    if (elDockBarStowPct) {
+      elDockBarStowPct.textContent = `${pct}%`;
+      elDockBarStowPct.className = pct >= 90
+        ? 'px-2 py-0.5 rounded-lg text-xs font-extrabold bg-emerald-600 text-white shrink-0'
+        : (pct >= 70
+          ? 'px-2 py-0.5 rounded-lg text-xs font-extrabold bg-amber-400 text-slate-950 shrink-0'
+          : 'px-2 py-0.5 rounded-lg text-xs font-extrabold bg-rose-600 text-white shrink-0');
+    }
+    if (elDockBarStowFrac) elDockBarStowFrac.textContent = `${m.requiredCompliant}/${m.totalRequired}`;
+    if (elDockBarStowMissing) {
+      if (m.missingCarts === 0 && m.missingBins === 0) {
+        elDockBarStowMissing.textContent = 'All Ready';
+        elDockBarStowMissing.className = 'text-[11px] font-bold text-emerald-700 truncate';
+      } else {
+        elDockBarStowMissing.textContent = `${m.missingCarts}C · ${m.missingBins}B missing`;
+        elDockBarStowMissing.className = 'text-[11px] font-bold text-amber-700 truncate';
+      }
+    }
+
+    if (elDockStowCompliant) elDockStowCompliant.textContent = `${m.requiredCompliant}/${m.totalRequired}`;
+    if (elDockStowPct) elDockStowPct.textContent = `${pct}%`;
+    if (elDockStowMissingCarts) elDockStowMissingCarts.textContent = String(m.missingCarts);
+    if (elDockStowMissingBins) elDockStowMissingBins.textContent = String(m.missingBins);
+    if (elDockStowP2b) elDockStowP2b.textContent = String(m.extraP2bCarts);
+    if (elDockStowBar) elDockStowBar.style.width = `${pct}%`;
+
+    if (elDockStowClusters) {
+      elDockStowClusters.innerHTML = pillOptions.map((opt) => {
+        const isActive = state.activeCluster === opt;
+        const clusterObj = CLUSTERS.find((c) => c.id === opt);
+        const isOptional = clusterObj && !clusterObj.required;
+        let cls = 'shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold transition active:scale-95 border ';
+        cls += isActive
+          ? (isOptional ? 'bg-sky-600 text-white border-sky-600 shadow-sm' : 'bg-slate-900 text-white border-slate-900 shadow-sm')
+          : (isOptional ? 'bg-sky-50 text-sky-800 border-sky-200 hover:bg-sky-100' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100');
+        return `<button type="button" data-dock-stow-cluster="${opt}" class="${cls}">${opt === 'ALL' ? 'All' : opt}</button>`;
+      }).join('');
+    }
+
+    if (elDockStowMissingCount) elDockStowMissingCount.textContent = String(missingTotal);
+    if (elBtnDockStowMissing) {
+      elBtnDockStowMissing.setAttribute('aria-pressed', String(state.missingOnly));
+      elBtnDockStowMissing.className = state.missingOnly
+        ? 'shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 bg-amber-500 text-slate-950 border-amber-600 shadow-sm'
+        : 'shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200';
+    }
+
+    if (elBtnDockBarQuickFilter) {
+      elBtnDockBarQuickFilter.setAttribute('aria-pressed', String(state.missingOnly));
+      elBtnDockBarQuickFilter.className = state.missingOnly
+        ? 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 bg-amber-500 text-slate-950 border-amber-600 shadow-sm'
+        : 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200';
+    }
+    if (elDockBarQuickFilterLabel) elDockBarQuickFilterLabel.textContent = 'Missing';
+    if (elDockBarQuickFilterCount) {
+      elDockBarQuickFilterCount.textContent = String(missingTotal);
+      elDockBarQuickFilterCount.className = 'px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-100 text-amber-900 leading-none';
+    }
+    return;
+  }
+
+  // Audit Current View Dock
+  const am = calculateAuditMetrics();
+  const progressPct = am.totalAisles > 0 ? Math.round((am.auditedAisles / am.totalAisles) * 100) : 0;
+  const uncheckedCount = Math.max(0, am.totalAisles - am.auditedAisles);
+  const overallTheme = getGradeTheme(am.overallGrade);
+
+  if (elDockBarAuditGrade) {
+    elDockBarAuditGrade.textContent = am.overallPct !== null ? `${am.overallGrade} ${am.overallPct}%` : '--';
+    elDockBarAuditGrade.className = `px-2 py-0.5 rounded-lg text-xs font-extrabold shrink-0 ${am.overallGrade === '--' ? 'bg-slate-200 text-slate-700' : overallTheme.pill}`;
+  }
+  if (elDockBarAuditProg) elDockBarAuditProg.textContent = `${am.auditedAisles}/${am.totalAisles}`;
+  if (elDockBarAuditIssues) {
+    if (am.issueAisles > 0) {
+      elDockBarAuditIssues.textContent = `${am.issueAisles} ${am.issueAisles === 1 ? 'issue' : 'issues'}`;
+      elDockBarAuditIssues.className = 'text-[11px] font-bold text-rose-600 truncate';
+    } else if (am.auditedAisles > 0) {
+      elDockBarAuditIssues.textContent = 'All clean';
+      elDockBarAuditIssues.className = 'text-[11px] font-bold text-emerald-700 truncate';
+    } else {
+      elDockBarAuditIssues.textContent = `${uncheckedCount} left`;
+      elDockBarAuditIssues.className = 'text-[11px] font-bold text-slate-500 truncate';
+    }
+  }
+
+  const cOverall = getCompactGradeCardClasses(am.overallGrade);
+  const cClean = getCompactGradeCardClasses(am.cleanGrade);
+  const cTidy = getCompactGradeCardClasses(am.tidyGrade);
+  const cZip = getCompactGradeCardClasses(am.zipGrade);
+
+  if (elDockAuditCardOverall) elDockAuditCardOverall.className = cOverall.card;
+  if (elDockAuditOverall) { elDockAuditOverall.className = cOverall.letter; elDockAuditOverall.textContent = am.overallGrade; }
+  if (elDockAuditOverallPct) { elDockAuditOverallPct.className = cOverall.sub; elDockAuditOverallPct.textContent = am.overallPct !== null ? `${am.overallPct}%` : '--%'; }
+
+  if (elDockAuditCardClean) elDockAuditCardClean.className = cClean.card;
+  if (elDockAuditClean) { elDockAuditClean.className = cClean.letter; elDockAuditClean.textContent = am.cleanGrade; }
+  if (elDockAuditCleanSub) { elDockAuditCleanSub.className = cClean.sub; elDockAuditCleanSub.textContent = am.cleanChecked > 0 ? `${am.cleanYes}/${am.cleanChecked}` : '0/0'; }
+
+  if (elDockAuditCardTidy) elDockAuditCardTidy.className = cTidy.card;
+  if (elDockAuditTidy) { elDockAuditTidy.className = cTidy.letter; elDockAuditTidy.textContent = am.tidyGrade; }
+  if (elDockAuditTidySub) { elDockAuditTidySub.className = cTidy.sub; elDockAuditTidySub.textContent = am.tidyChecked > 0 ? `${am.tidyCount}/${am.tidyChecked}` : '0/0'; }
+
+  if (elDockAuditCardZip) elDockAuditCardZip.className = cZip.card;
+  if (elDockAuditZip) { elDockAuditZip.className = cZip.letter; elDockAuditZip.textContent = am.zipGrade; }
+  if (elDockAuditZipPct) { elDockAuditZipPct.className = cZip.sub; elDockAuditZipPct.textContent = am.zipPct !== null ? `${am.zipPct}%` : '--%'; }
+
+  if (elDockAuditBar) elDockAuditBar.style.width = `${progressPct}%`;
+  if (elDockAuditDirty) elDockAuditDirty.textContent = String(am.cleanNo);
+  if (elDockAuditMessy) elDockAuditMessy.textContent = String(am.messyCount);
+  if (elDockAuditPartial) elDockAuditPartial.textContent = String(am.partialZipCount);
+  if (elDockAuditOpen) elDockAuditOpen.textContent = String(am.openZipCount);
+
+  if (elDockAuditClusters) {
+    elDockAuditClusters.innerHTML = pillOptions.map((opt) => {
+      const isActive = state.auditCluster === opt;
+      const cls = isActive
+        ? 'shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold transition active:scale-95 border bg-slate-900 text-white border-slate-900 shadow-sm'
+        : 'shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold transition active:scale-95 border bg-white text-slate-700 border-slate-200 hover:bg-slate-100';
+      return `<button type="button" data-dock-audit-cluster="${opt}" class="${cls}">${opt === 'ALL' ? 'All' : opt}</button>`;
+    }).join('');
+  }
+
+  if (elDockAuditUncheckedCount) elDockAuditUncheckedCount.textContent = String(uncheckedCount);
+  if (elBtnDockAuditUnchecked) {
+    elBtnDockAuditUnchecked.setAttribute('aria-pressed', String(state.auditUncheckedOnly));
+    elBtnDockAuditUnchecked.className = state.auditUncheckedOnly
+      ? 'inline-flex items-center gap-1 px-2 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 bg-slate-900 text-white border-slate-900 shadow-sm'
+      : 'inline-flex items-center gap-1 px-2 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200';
+  }
+
+  if (elDockAuditIssuesCount) elDockAuditIssuesCount.textContent = String(am.issueAisles);
+  if (elBtnDockAuditIssues) {
+    elBtnDockAuditIssues.setAttribute('aria-pressed', String(state.auditIssuesOnly));
+    elBtnDockAuditIssues.className = state.auditIssuesOnly
+      ? 'inline-flex items-center gap-1 px-2 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 bg-amber-500 text-slate-950 border-amber-600 shadow-sm'
+      : 'inline-flex items-center gap-1 px-2 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200';
+  }
+
+  if (elBtnDockBarQuickFilter) {
+    elBtnDockBarQuickFilter.setAttribute('aria-pressed', String(state.auditUncheckedOnly));
+    elBtnDockBarQuickFilter.className = state.auditUncheckedOnly
+      ? 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 bg-slate-900 text-white border-slate-900 shadow-sm'
+      : 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200';
+  }
+  if (elDockBarQuickFilterLabel) elDockBarQuickFilterLabel.textContent = 'Unchecked';
+  if (elDockBarQuickFilterCount) {
+    elDockBarQuickFilterCount.textContent = String(uncheckedCount);
+    elDockBarQuickFilterCount.className = 'px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-slate-200 text-slate-800 leading-none';
+  }
+}
+
+function toggleBottomDock() {
+  state.bottomDockOpen = !state.bottomDockOpen;
+  renderBottomDock();
+}
+
+if (elBtnDockToggle) elBtnDockToggle.addEventListener('click', toggleBottomDock);
+if (elBtnDockTogglePill) elBtnDockTogglePill.addEventListener('click', toggleBottomDock);
+
+if (elBtnDockBarQuickFilter) {
+  elBtnDockBarQuickFilter.addEventListener('click', () => {
+    if (state.activeTab === 'tab-stow') {
+      state.missingOnly = !state.missingOnly;
+      renderAll();
+    } else if (state.activeTab === 'tab-audit') {
+      state.auditUncheckedOnly = !state.auditUncheckedOnly;
+      if (state.auditUncheckedOnly) state.auditIssuesOnly = false;
+      renderAuditAll();
+    }
+  });
+}
+
+if (elDockStowClusters) {
+  elDockStowClusters.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-dock-stow-cluster]');
+    if (!btn) return;
+    state.activeCluster = btn.getAttribute('data-dock-stow-cluster');
+    renderAll();
+    if (elClustersContainer) elClustersContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+}
+
+if (elBtnDockStowMissing) {
+  elBtnDockStowMissing.addEventListener('click', () => {
+    state.missingOnly = !state.missingOnly;
+    renderAll();
+  });
+}
+
+if (elBtnDockStowExport) {
+  elBtnDockStowExport.addEventListener('click', () => {
+    state.bottomDockOpen = false;
+    renderBottomDock();
+    openStowExportModal();
+  });
+}
+
+if (elBtnDockScrollTopStow) {
+  elBtnDockScrollTopStow.addEventListener('click', () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+}
+
+if (elDockAuditClusters) {
+  elDockAuditClusters.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-dock-audit-cluster]');
+    if (!btn) return;
+    state.auditCluster = btn.getAttribute('data-dock-audit-cluster');
+    renderAuditAll();
+    if (elAuditClustersContainer) elAuditClustersContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+}
+
+if (elBtnDockAuditUnchecked) {
+  elBtnDockAuditUnchecked.addEventListener('click', () => {
+    state.auditUncheckedOnly = !state.auditUncheckedOnly;
+    if (state.auditUncheckedOnly) state.auditIssuesOnly = false;
+    renderAuditAll();
+  });
+}
+
+if (elBtnDockAuditIssues) {
+  elBtnDockAuditIssues.addEventListener('click', () => {
+    state.auditIssuesOnly = !state.auditIssuesOnly;
+    if (state.auditIssuesOnly) state.auditUncheckedOnly = false;
+    renderAuditAll();
+  });
+}
+
+if (elBtnDockAuditSave) {
+  elBtnDockAuditSave.addEventListener('click', () => {
+    state.bottomDockOpen = false;
+    renderBottomDock();
+    openAuditSaveModal();
+  });
+}
+
+if (elBtnDockAuditExport) {
+  elBtnDockAuditExport.addEventListener('click', () => {
+    state.bottomDockOpen = false;
+    renderBottomDock();
+    openAuditExportModal(buildExportPayloadFromCurrent());
+  });
+}
+
+if (elBtnDockScrollTopAudit) {
+  elBtnDockScrollTopAudit.addEventListener('click', () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
 }
 
 elBtnMenuToggle.addEventListener('click', openMenu);
@@ -716,6 +1080,10 @@ document.addEventListener('keydown', (e) => {
     if (elHandoffModal && !elHandoffModal.classList.contains('hidden')) closeHandoffModal();
     if (elAssocBulkModal && !elAssocBulkModal.classList.contains('hidden')) closeAssocBulkModal();
     if (elSummaryModal && !elSummaryModal.classList.contains('hidden')) closeSummaryModal();
+    if (state.bottomDockOpen) {
+      state.bottomDockOpen = false;
+      renderBottomDock();
+    }
     closeMenu();
     closeWarnAlertModal();
   }
@@ -2754,7 +3122,7 @@ function renderClusters() {
   elEmptyState.classList.toggle('hidden', renderedSections !== 0);
 }
 
-function renderAll() { renderDashboard(); renderFilterBar(); renderClusters(); }
+function renderAll() { renderDashboard(); renderFilterBar(); renderClusters(); renderBottomDock(); }
 
 // Stow & Modal Event Listeners
 elClusterPills.addEventListener('click', (e) => {
@@ -4705,6 +5073,8 @@ function renderAuditSubTabs() {
   elAuditHistoryCountBadge.className = isHistory
     ? 'px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-400 text-slate-950'
     : 'px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-slate-200 text-slate-700';
+
+  renderBottomDock();
 }
 
 function renderAuditFilterBar() {
@@ -5178,6 +5548,7 @@ function renderAuditAll() {
   renderAuditFilterBar();
   renderAuditClusters();
   renderAuditHistory();
+  renderBottomDock();
 }
 
 // -----------------------------------------------------------------------
