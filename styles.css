@@ -344,3 +344,53 @@ html.dark .audit-chart-val {
   fill: #f1f5f9;
 }
 
+/* Quick Tab Bar & Semantic Teal/Purple Overrides */
+html.dark #menu-alert-dot {
+  --tw-ring-color: #0f172a;
+}
+
+html.dark .quick-tab-btn.bg-slate-900,
+html.dark .so-filter-btn.bg-slate-900,
+html.dark .warn-filter-btn.bg-slate-900 {
+  background-color: #334155;
+  border-color: #475569;
+  color: #f8fafc;
+}
+
+html.dark .bg-teal-50 {
+  background-color: rgba(20, 184, 166, 0.14);
+}
+
+html.dark .border-teal-200 {
+  border-color: rgba(20, 184, 166, 0.34);
+}
+
+html.dark .text-teal-700,
+html.dark .text-teal-800 {
+  color: #5eead4;
+}
+
+html.dark .bg-purple-50 {
+  background-color: rgba(168, 85, 247, 0.14);
+}
+
+html.dark .border-purple-200 {
+  border-color: rgba(168, 85, 247, 0.35);
+}
+
+/* Sticky Bottom Quick-Dock & Scroll Offset */
+.hub-panel {
+  scroll-margin-top: 7.5rem;
+}
+
+#bottom-quick-dock {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+html.dark #bottom-quick-dock-card {
+  background-color: rgba(15, 23, 42, 0.96);
+  border-color: #334155;
+  box-shadow: 0 -10px 30px -10px rgba(0, 0, 0, 0.7);
+}
+
+

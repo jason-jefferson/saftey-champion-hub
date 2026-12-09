@@ -18,7 +18,7 @@
   <!-- Custom Styles -->
   <link rel="stylesheet" href="styles.css" />
 </head>
-<body class="bg-slate-100 text-slate-900 font-sans antialiased min-h-screen pb-16 overflow-x-hidden">
+<body class="bg-slate-100 text-slate-900 font-sans antialiased min-h-screen pb-24 overflow-x-hidden">
 
   <!-- ===================================================================== -->
   <!-- DISMISSIBLE FIREBASE CONFIG BANNER                                    -->
@@ -38,18 +38,19 @@
   </div>
 
   <!-- ===================================================================== -->
-  <!-- STICKY TOP HEADER: UNIFIED HUB NAV + CONTEXTUAL CONTROLS              -->
+  <!-- STICKY TOP HEADER: UNIFIED HUB NAV + QUICK TAB BAR                    -->
   <!-- ===================================================================== -->
   <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm">
-    <div class="max-w-3xl mx-auto px-3 sm:px-4 pt-3 pb-2.5 space-y-2.5">
+    <div class="max-w-3xl mx-auto px-3 sm:px-4 pt-2.5 pb-2 space-y-2">
 
-      <!-- Top Title Row, Hamburger Menu, Cloud Sync Status Pill & Stow Action Buttons -->
+      <!-- Top Title Row, Hamburger Menu w/ Alert Dot, Cloud Sync Status Pill & Shift Handoff -->
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-2 min-w-0">
-          <button id="btn-menu-toggle" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="hub-menu-drawer" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 border border-slate-200 flex items-center justify-center shrink-0 transition">
+          <button id="btn-menu-toggle" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="hub-menu-drawer" class="relative w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 border border-slate-200 flex items-center justify-center shrink-0 transition">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
             </svg>
+            <span id="menu-alert-dot" class="hidden absolute -top-1 -right-1 w-3 h-3 rounded-full bg-rose-500 ring-2 ring-white"></span>
           </button>
           <div class="w-9 h-9 rounded-xl bg-slate-900 text-amber-400 flex items-center justify-center shrink-0 shadow-sm">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
@@ -70,77 +71,42 @@
           </div>
         </div>
 
-        <!-- Stow Header Action Buttons -->
-        <div id="stow-header-actions" class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <button id="btn-copy-summary" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 active:scale-95 border border-slate-900 shadow-sm transition">
-            <svg id="copy-icon-default" class="w-3.5 h-3.5 shrink-0 text-amber-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 011.927-.184" />
-            </svg>
-            <svg id="copy-icon-check" class="w-3.5 h-3.5 shrink-0 hidden text-white" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
-            </svg>
-            <span id="copy-btn-label" class="hidden sm:inline">Copy Summary</span>
-            <span id="copy-btn-label-sm" class="sm:hidden">Copy</span>
-          </button>
-
-          <button id="btn-reset-shift" type="button" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 active:scale-95 border border-rose-200 transition">
-            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
-            </svg>
-            <span class="hidden sm:inline">Reset Shift</span>
-            <span class="sm:hidden">Reset</span>
-          </button>
-        </div>
+        <button id="btn-open-handoff" type="button" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-bold text-slate-950 bg-amber-400 hover:bg-amber-300 active:scale-95 shadow-sm transition shrink-0" title="Compile unified End-of-Shift Handoff Report">
+          <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25zM6.75 12h.008v.008H6.75V12zm0 3h.008v.008H6.75V15zm0 3h.008v.008H6.75V18z" />
+          </svg>
+          <span class="hidden sm:inline">Shift Handoff</span>
+          <span class="sm:hidden">Handoff</span>
+        </button>
       </div>
 
-      <!-- STOW-ONLY STICKY DASHBOARD & FILTERS -->
-      <div id="stow-header-controls" class="space-y-2.5">
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          <div class="rounded-xl bg-emerald-50 border border-emerald-200/80 px-2.5 py-2 flex flex-col justify-between">
-            <span class="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-emerald-800">Req. Compliant</span>
-            <div class="flex items-baseline gap-1 mt-0.5">
-              <span id="stat-compliant" class="text-lg sm:text-xl font-extrabold text-emerald-700 leading-none">0</span>
-              <span id="stat-required-total" class="text-xs font-semibold text-emerald-600/80">/ 60</span>
-              <span id="stat-compliant-pct" class="ml-auto text-[11px] font-bold text-emerald-700 bg-emerald-100/90 px-1.5 py-0.5 rounded-md leading-none">0%</span>
-            </div>
-          </div>
-          <div class="rounded-xl bg-rose-50 border border-rose-200/80 px-2.5 py-2 flex flex-col justify-between">
-            <span class="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-rose-800">Missing Carts</span>
-            <div class="flex items-baseline gap-1 mt-0.5">
-              <span id="stat-missing-carts" class="text-lg sm:text-xl font-extrabold text-rose-700 leading-none">60</span>
-              <span class="text-[11px] font-medium text-rose-600/80">req.</span>
-            </div>
-          </div>
-          <div class="rounded-xl bg-amber-50 border border-amber-200/90 px-2.5 py-2 flex flex-col justify-between">
-            <span class="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-amber-800">Missing Bins</span>
-            <div class="flex items-baseline gap-1 mt-0.5">
-              <span id="stat-missing-bins" class="text-lg sm:text-xl font-extrabold text-amber-700 leading-none">0</span>
-              <span class="text-[11px] font-medium text-amber-700/80">w/ cart</span>
-            </div>
-          </div>
-          <div class="rounded-xl bg-sky-50 border border-sky-200/80 px-2.5 py-2 flex flex-col justify-between">
-            <span class="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-sky-800">P2B Extra Carts</span>
-            <div class="flex items-baseline gap-1 mt-0.5">
-              <span id="stat-p2b-carts" class="text-lg sm:text-xl font-extrabold text-sky-700 leading-none">0</span>
-              <span class="text-[11px] font-medium text-sky-600/80">in B &amp; A</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
-          <div id="compliance-bar" class="h-full bg-emerald-500 rounded-full transition-all duration-300"></div>
-        </div>
-
-        <div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 pt-0.5">
-          <div id="cluster-pills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 w-full sm:w-auto"></div>
-          <button id="btn-missing-only" type="button" aria-pressed="false" class="shrink-0 w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition active:scale-95 bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200">
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
-            </svg>
-            <span>Missing Only</span>
-          </button>
-        </div>
-      </div>
+      <!-- Horizontal Quick-Switch Tab Strip -->
+      <nav id="quick-tab-bar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5" aria-label="Quick section tabs">
+        <button type="button" data-hub-tab="tab-stow" class="quick-tab-btn shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 bg-slate-900 text-white border-slate-900 shadow-sm">
+          <span>Stow</span>
+          <span id="quick-badge-stow" class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-400 text-slate-950 leading-none">0%</span>
+        </button>
+        <button type="button" data-hub-tab="tab-audit" class="quick-tab-btn shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200">
+          <span>Audit</span>
+          <span id="quick-badge-audit" class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-slate-200 text-slate-700 leading-none">--</span>
+        </button>
+        <button type="button" data-hub-tab="tab-shoutouts" class="quick-tab-btn shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200">
+          <span>Shoutouts</span>
+          <span id="quick-badge-shoutouts" class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-slate-200 text-slate-700 leading-none">0</span>
+        </button>
+        <button type="button" data-hub-tab="tab-ppe" class="quick-tab-btn shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200">
+          <span>PPE</span>
+          <span id="quick-badge-ppe" class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-slate-200 text-slate-700 leading-none">0</span>
+        </button>
+        <button type="button" data-hub-tab="tab-associates" class="quick-tab-btn shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200">
+          <span>Associates</span>
+          <span id="quick-badge-associates" class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-slate-200 text-slate-700 leading-none">0</span>
+        </button>
+        <button type="button" data-hub-tab="tab-warnings" class="quick-tab-btn shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200">
+          <span>Warnings</span>
+          <span id="quick-badge-warnings" class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-slate-200 text-slate-700 leading-none">0</span>
+        </button>
+      </nav>
     </div>
   </header>
 
@@ -153,6 +119,76 @@
     <!-- TAB 1: STOW CART & JIFFY BIN TRACKER                                -->
     <!-- =================================================================== -->
     <section id="tab-stow" class="hub-panel space-y-3.5">
+
+      <!-- STOW SCORECARD & REPORT ACTIONS -->
+      <div class="rounded-2xl bg-white border border-slate-200 shadow-sm overflow-hidden">
+        <div class="bg-slate-800 text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-extrabold">Stow Cart &amp; Jiffy Compliance</h2>
+            <p id="stow-progress-text" class="text-[11px] text-slate-300 font-medium">0 / 60 required aisles compliant (0%)</p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="btn-copy-summary" type="button" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-400 text-slate-950 hover:bg-amber-300 active:scale-95 transition shadow-sm">
+              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+              </svg>
+              <span>Share / Export</span>
+            </button>
+            <button id="btn-reset-shift" type="button" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-white/15 text-white hover:bg-rose-600 active:scale-95 transition">Reset</button>
+          </div>
+        </div>
+
+        <div class="p-3.5 space-y-3">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div class="rounded-xl bg-emerald-50 border border-emerald-200/80 px-2.5 py-2 flex flex-col justify-between">
+              <span class="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-emerald-800">Req. Compliant</span>
+              <div class="flex items-baseline gap-1 mt-0.5">
+                <span id="stat-compliant" class="text-lg sm:text-xl font-extrabold text-emerald-700 leading-none">0</span>
+                <span id="stat-required-total" class="text-xs font-semibold text-emerald-600/80">/ 60</span>
+                <span id="stat-compliant-pct" class="ml-auto text-[11px] font-bold text-emerald-700 bg-emerald-100/90 px-1.5 py-0.5 rounded-md leading-none">0%</span>
+              </div>
+            </div>
+            <div class="rounded-xl bg-rose-50 border border-rose-200/80 px-2.5 py-2 flex flex-col justify-between">
+              <span class="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-rose-800">Missing Carts</span>
+              <div class="flex items-baseline gap-1 mt-0.5">
+                <span id="stat-missing-carts" class="text-lg sm:text-xl font-extrabold text-rose-700 leading-none">60</span>
+                <span class="text-[11px] font-medium text-rose-600/80">req.</span>
+              </div>
+            </div>
+            <div class="rounded-xl bg-amber-50 border border-amber-200/90 px-2.5 py-2 flex flex-col justify-between">
+              <span class="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-amber-800">Missing Bins</span>
+              <div class="flex items-baseline gap-1 mt-0.5">
+                <span id="stat-missing-bins" class="text-lg sm:text-xl font-extrabold text-amber-700 leading-none">0</span>
+                <span class="text-[11px] font-medium text-amber-700/80">w/ cart</span>
+              </div>
+            </div>
+            <div class="rounded-xl bg-sky-50 border border-sky-200/80 px-2.5 py-2 flex flex-col justify-between">
+              <span class="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-sky-800">P2B Extra Carts</span>
+              <div class="flex items-baseline gap-1 mt-0.5">
+                <span id="stat-p2b-carts" class="text-lg sm:text-xl font-extrabold text-sky-700 leading-none">0</span>
+                <span class="text-[11px] font-medium text-sky-600/80">in B &amp; A</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+            <div id="compliance-bar" class="h-full bg-emerald-500 rounded-full transition-all duration-300"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CLUSTER FILTER & MISSING ONLY BAR -->
+      <div class="rounded-2xl bg-white border border-slate-200 shadow-sm p-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
+        <div id="cluster-pills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 w-full sm:w-auto"></div>
+        <button id="btn-missing-only" type="button" aria-pressed="false" class="shrink-0 w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition active:scale-95 bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+          </svg>
+          <span>Missing Only</span>
+          <span id="stow-missing-count" class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-100 text-amber-900">0</span>
+        </button>
+      </div>
+
       <div id="clusters-container" class="space-y-3.5"></div>
 
       <div id="empty-state" class="hidden rounded-2xl bg-white border border-slate-200 p-8 text-center shadow-sm">
@@ -186,8 +222,8 @@
           <div id="so-associate-dropdown" class="hidden absolute left-0 right-0 top-full mt-1 z-30 bg-white rounded-xl border border-slate-200 shadow-lg max-h-56 overflow-y-auto divide-y divide-slate-100"></div>
         </div>
 
-        <div>
-          <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">Safe Behaviors (Tap all that apply)</span>
+        <div class="space-y-2">
+          <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-600">Safe Behaviors (Tap all that apply)</span>
           <div id="so-behavior-chips" class="flex flex-wrap gap-2">
             <button type="button" data-behavior="Go-Cart Brakes" class="so-chip min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 active:scale-95 transition">Go-Cart Brakes</button>
             <button type="button" data-behavior="Clean Dock" class="so-chip min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 active:scale-95 transition">Clean Dock</button>
@@ -196,18 +232,21 @@
             <button type="button" data-behavior="Safe Ergonomics" class="so-chip min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 active:scale-95 transition">Safe Ergonomics</button>
             <button type="button" data-behavior="Hazard Callout" class="so-chip min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 active:scale-95 transition">Hazard Callout</button>
           </div>
+          <input type="text" id="so-custom-behavior" maxlength="60" placeholder="Custom safe behavior (optional, e.g., Helped clear jammed chute)" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-slate-50 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900" />
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div class="space-y-2.5">
           <div>
-            <label for="so-zone" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Floor Zone</label>
-            <select id="so-zone" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-xs font-bold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900">
-              <option value="Dock Area">Dock Area</option>
-              <option value="Aisles G-A">Aisles G–A</option>
-              <option value="Pick & Stage">Pick &amp; Stage</option>
-              <option value="Conveyor / Diverter">Conveyor / Diverter</option>
-            </select>
+            <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">Floor Zone</span>
+            <div id="so-zone-pills" class="flex flex-wrap gap-1.5">
+              <button type="button" data-so-zone="Dock Area" class="so-zone-btn px-3 py-1.5 rounded-xl text-xs font-bold border transition active:scale-95 bg-slate-900 text-white border-slate-900 shadow-sm">Dock Area</button>
+              <button type="button" data-so-zone="Aisles G-A" class="so-zone-btn px-3 py-1.5 rounded-xl text-xs font-bold border transition active:scale-95 bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100">Aisles G&ndash;A</button>
+              <button type="button" data-so-zone="Pick &amp; Stage" class="so-zone-btn px-3 py-1.5 rounded-xl text-xs font-bold border transition active:scale-95 bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100">Pick &amp; Stage</button>
+              <button type="button" data-so-zone="Conveyor / Diverter" class="so-zone-btn px-3 py-1.5 rounded-xl text-xs font-bold border transition active:scale-95 bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100">Conveyor / Diverter</button>
+              <button type="button" data-so-zone="Yard / Load-Out" class="so-zone-btn px-3 py-1.5 rounded-xl text-xs font-bold border transition active:scale-95 bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100">Yard / Load-Out</button>
+            </div>
           </div>
+
           <div>
             <label for="so-phase" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Shift Phase</label>
             <select id="so-phase" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-xs font-bold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900">
@@ -232,18 +271,38 @@
       <div class="rounded-2xl bg-white border border-slate-200 shadow-sm overflow-hidden">
         <div class="bg-slate-800 text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 class="text-sm font-extrabold">Tonight's Recognitions</h3>
-            <p class="text-[11px] text-slate-300 font-medium"><span id="so-total-count">0</span> logged this shift</p>
+            <h3 id="so-log-title" class="text-sm font-extrabold">Tonight's Recognitions</h3>
+            <p class="text-[11px] text-slate-300 font-medium"><span id="so-total-count">0</span> <span id="so-count-label">logged this shift</span></p>
           </div>
-          <div class="flex items-center gap-2">
-            <button id="btn-copy-so-slack" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-400 text-slate-950 hover:bg-amber-300 active:scale-95 transition">Copy Slack</button>
-            <button id="btn-copy-so-whs" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-white/15 text-white hover:bg-white/25 active:scale-95 transition">Copy WHS</button>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button id="btn-copy-so-slack" type="button" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-amber-400 text-slate-950 hover:bg-amber-300 active:scale-95 transition">Copy Slack</button>
+            <button id="btn-copy-so-whs" type="button" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-white/15 text-white hover:bg-white/25 active:scale-95 transition">Copy WHS</button>
+            <button id="btn-export-so-csv" type="button" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-500 active:scale-95 transition">CSV</button>
           </div>
         </div>
+
+        <div class="p-3 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+          <div class="relative flex-1">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+            </svg>
+            <input type="text" id="so-search" autocomplete="off" placeholder="Filter by associate, behavior, or zone..." class="w-full pl-9 pr-9 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900" />
+            <button id="btn-clear-so-search" type="button" aria-label="Clear shoutout search" class="hidden absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
+          </div>
+          <div class="flex items-center gap-1 bg-slate-200/70 p-1 rounded-xl shrink-0">
+            <button type="button" data-so-filter="shift" class="so-filter-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-900 text-white shadow-sm transition">Shift</button>
+            <button type="button" data-so-filter="week" class="so-filter-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-white/70 transition">7 Days</button>
+            <button type="button" data-so-filter="all" class="so-filter-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-white/70 transition">All</button>
+            <button type="button" data-so-filter="leaderboard" class="so-filter-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-white/70 transition">Leaders</button>
+          </div>
+        </div>
+
         <div id="so-log-list" class="divide-y divide-slate-100"></div>
         <div id="so-empty-state" class="p-8 text-center">
-          <p class="text-xs sm:text-sm font-bold text-slate-700">No recognitions logged yet tonight.</p>
-          <p class="text-xs text-slate-500 mt-1">Catch someone locking Go-Cart brakes or keeping the dock clean and log it above.</p>
+          <p id="so-empty-title" class="text-xs sm:text-sm font-bold text-slate-700">No recognitions logged yet tonight.</p>
+          <p id="so-empty-sub" class="text-xs text-slate-500 mt-1">Catch someone locking Go-Cart brakes or keeping the dock clean and log it above.</p>
         </div>
       </div>
     </section>
@@ -308,8 +367,8 @@
           </div>
         </div>
 
-        <!-- Repeat-Offender Warning Banner -->
-        <div id="ppe-repeat-warning" class="hidden rounded-xl bg-rose-50 border border-rose-300 px-3 py-2 text-xs text-rose-900 font-semibold"></div>
+        <!-- Repeat-Offender / Duplicate Checkout Warning Banner -->
+        <div id="ppe-repeat-warning" class="hidden rounded-xl bg-rose-50 border border-rose-300 px-3 py-2 text-xs text-rose-900 font-semibold space-y-1"></div>
 
         <!-- Associate Login + Optional Tag # -->
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -361,9 +420,21 @@
           </div>
         </div>
 
+        <div class="p-3 bg-slate-50 border-b border-slate-200">
+          <div class="relative">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+            </svg>
+            <input type="text" id="ppe-active-search" autocomplete="off" placeholder="Search active checkouts by associate or tag #..." class="w-full pl-9 pr-9 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900" />
+            <button id="btn-clear-ppe-search" type="button" aria-label="Clear active checkouts search" class="hidden absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
+          </div>
+        </div>
+
         <div id="ppe-active-list" class="divide-y divide-slate-100"></div>
         <div id="ppe-active-empty" class="p-6 text-center">
-          <p class="text-xs font-bold text-slate-700">No jackets currently checked out.</p>
+          <p id="ppe-active-empty-text" class="text-xs font-bold text-slate-700">No jackets currently checked out.</p>
         </div>
       </div>
 
@@ -379,6 +450,10 @@
           </svg>
         </button>
         <div id="ppe-inventory-panel" class="hidden p-4 border-t border-slate-200 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2.5">
+            <span class="text-xs font-bold text-amber-900"><span id="ppe-wash-total">0</span> jacket(s) currently in wash / repair</span>
+            <button id="btn-ppe-clear-wash" type="button" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-emerald-600 text-white hover:bg-emerald-700 active:scale-95 transition">Mark All Laundry Clean</button>
+          </div>
           <div id="ppe-inventory-grid" class="space-y-4"></div>
         </div>
       </div>
@@ -427,12 +502,16 @@
               <span id="assoc-total-count">0</span> associates saved<span id="assoc-incomplete-summary" class="hidden text-amber-300 font-bold"> &bull; <span id="assoc-incomplete-count">0</span> incomplete</span>
             </p>
           </div>
-          <button id="btn-import-associates" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-400 text-slate-950 hover:bg-amber-300 active:scale-95 transition">
-            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
-            </svg>
-            <span id="btn-import-associates-label">Import from Logs</span>
-          </button>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button id="btn-import-associates" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold bg-amber-400 text-slate-950 hover:bg-amber-300 active:scale-95 transition">
+              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+              </svg>
+              <span id="btn-import-associates-label">Import Logs</span>
+            </button>
+            <button id="btn-bulk-import-associates" type="button" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-white/15 text-white hover:bg-white/25 active:scale-95 transition">Bulk Import</button>
+            <button id="btn-export-associates-csv" type="button" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-500 active:scale-95 transition">CSV</button>
+          </div>
         </div>
 
         <div class="p-3 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
@@ -481,7 +560,7 @@
           <span class="text-[10px] font-bold uppercase tracking-wider text-rose-800">Mgr. Alerts</span>
           <div class="flex items-baseline gap-1 mt-0.5">
             <span id="warn-stat-alerts" class="text-xl font-extrabold text-rose-700 leading-none">0</span>
-            <span class="text-[11px] font-medium text-rose-600/80">3+ warns</span>
+            <span class="text-[11px] font-medium text-rose-600/80">unack.</span>
           </div>
         </div>
         <div class="rounded-xl bg-slate-100 border border-slate-200 px-3 py-2.5">
@@ -500,7 +579,7 @@
             <svg class="w-4 h-4 text-rose-200 shrink-0" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
             </svg>
-            <h3 class="text-sm font-extrabold">Manager Escalation Needed (<span id="warn-escalation-count">0</span>)</h3>
+            <h3 class="text-sm font-extrabold">Manager Escalations (<span id="warn-escalation-count">0</span>)</h3>
           </div>
           <span class="text-[11px] font-semibold text-rose-100">3+ active warnings in 14 days</span>
         </div>
@@ -528,8 +607,8 @@
         </div>
 
         <!-- Infraction Type Selector -->
-        <div>
-          <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">Infraction Type</span>
+        <div class="space-y-2">
+          <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-600">Infraction Type</span>
           <div id="warn-infraction-chips" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <button type="button" data-infraction="Wearing Headphones" class="warn-chip min-h-[42px] px-3 py-2 rounded-xl text-xs font-bold border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 active:scale-[0.98] transition text-left flex items-center gap-2">
               <span class="w-2 h-2 rounded-full bg-slate-300 shrink-0 warn-chip-dot"></span>
@@ -547,6 +626,25 @@
               <span class="w-2 h-2 rounded-full bg-slate-300 shrink-0 warn-chip-dot"></span>
               <span>Riding Pick Carts</span>
             </button>
+            <button type="button" data-infraction="Phone Usage on Floor" class="warn-chip min-h-[42px] px-3 py-2 rounded-xl text-xs font-bold border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 active:scale-[0.98] transition text-left flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-slate-300 shrink-0 warn-chip-dot"></span>
+              <span>Phone Usage on Floor</span>
+            </button>
+            <button type="button" data-infraction="Unsafe Cart / Brake Handling" class="warn-chip min-h-[42px] px-3 py-2 rounded-xl text-xs font-bold border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 active:scale-[0.98] transition text-left flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-slate-300 shrink-0 warn-chip-dot"></span>
+              <span>Unsafe Cart / Brake Handling</span>
+            </button>
+            <button type="button" data-infraction="Improper Lifting / Ergonomics" class="warn-chip min-h-[42px] px-3 py-2 rounded-xl text-xs font-bold border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 active:scale-[0.98] transition text-left flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-slate-300 shrink-0 warn-chip-dot"></span>
+              <span>Improper Lifting / Ergonomics</span>
+            </button>
+            <button type="button" data-infraction="__custom__" class="warn-chip min-h-[42px] px-3 py-2 rounded-xl text-xs font-bold border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 active:scale-[0.98] transition text-left flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-slate-300 shrink-0 warn-chip-dot"></span>
+              <span>Other (Custom)</span>
+            </button>
+          </div>
+          <div id="warn-custom-infraction-wrap" class="hidden">
+            <input type="text" id="warn-custom-infraction" maxlength="60" placeholder="Type custom safety infraction..." class="w-full px-3.5 py-2.5 rounded-xl border border-rose-300 bg-rose-50/40 text-xs font-semibold text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-500" />
           </div>
         </div>
 
@@ -561,6 +659,15 @@
         </button>
       </div>
 
+      <!-- TOP INFRACTIONS BREAKDOWN CARD (14-DAY TRENDS FOR STAND-UP) -->
+      <div id="warn-breakdown-card" class="hidden rounded-2xl bg-white border border-slate-200 shadow-sm p-4 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Top Active Infractions (14-Day Trend)</h3>
+          <span class="text-[11px] font-semibold text-slate-500">Stand-up focus areas</span>
+        </div>
+        <div id="warn-breakdown-list" class="space-y-2"></div>
+      </div>
+
       <!-- WARNING HISTORY & FILTERABLE LOG -->
       <div class="rounded-2xl bg-white border border-slate-200 shadow-sm overflow-hidden">
         <div class="bg-slate-800 text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2">
@@ -568,7 +675,10 @@
             <h3 class="text-sm font-extrabold">Warning Log</h3>
             <p id="warn-log-subtitle" class="text-[11px] text-slate-300 font-medium">0 active warnings in the past 14 days</p>
           </div>
-          <button id="btn-copy-warnings" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-400 text-slate-950 hover:bg-amber-300 active:scale-95 transition">Copy Slack</button>
+          <div class="flex items-center gap-1.5">
+            <button id="btn-copy-warnings" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-400 text-slate-950 hover:bg-amber-300 active:scale-95 transition">Copy Slack</button>
+            <button id="btn-export-warnings-csv" type="button" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-500 active:scale-95 transition">CSV</button>
+          </div>
         </div>
 
         <div class="p-3 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
@@ -704,21 +814,27 @@
         <!-- CLUSTER FILTER & ISSUES ONLY BAR -->
         <div class="rounded-2xl bg-white border border-slate-200 shadow-sm p-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
           <div id="audit-cluster-pills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 w-full sm:w-auto"></div>
-          <button id="btn-audit-issues-only" type="button" aria-pressed="false" class="shrink-0 w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition active:scale-95 bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200">
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
-            </svg>
-            <span>Issues Only</span>
-            <span id="audit-issues-count" class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-100 text-amber-900">0</span>
-          </button>
+          <div class="flex items-center gap-1.5 w-full sm:w-auto shrink-0">
+            <button id="btn-audit-unchecked-only" type="button" aria-pressed="false" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition active:scale-95 bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200">
+              <span>Unchecked</span>
+              <span id="audit-unchecked-count" class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-slate-200 text-slate-800">0</span>
+            </button>
+            <button id="btn-audit-issues-only" type="button" aria-pressed="false" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition active:scale-95 bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+              </svg>
+              <span>Issues Only</span>
+              <span id="audit-issues-count" class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-100 text-amber-900">0</span>
+            </button>
+          </div>
         </div>
 
         <!-- AUDIT CLUSTERS LIST -->
         <div id="audit-clusters-container" class="space-y-4"></div>
 
         <div id="audit-empty-state" class="hidden rounded-2xl bg-white border border-slate-200 p-8 text-center shadow-sm">
-          <h3 class="text-base font-extrabold text-slate-900">No Issues Found!</h3>
-          <p class="text-xs sm:text-sm text-slate-500 mt-1">No aisles match your current Issues Only filter.</p>
+          <h3 id="audit-empty-title" class="text-base font-extrabold text-slate-900">No Issues Found!</h3>
+          <p id="audit-empty-sub" class="text-xs sm:text-sm text-slate-500 mt-1">No aisles match your current filter.</p>
           <button id="btn-audit-clear-filters" type="button" class="mt-4 px-4 py-2 rounded-xl text-xs font-bold bg-slate-900 text-white hover:bg-slate-800 active:scale-95 transition">Show All Aisles</button>
         </div>
       </div>
@@ -900,8 +1016,15 @@
         </button>
       </nav>
 
-      <!-- Drawer Footer: Theme Toggle -->
-      <div class="p-3 border-t border-slate-200">
+      <!-- Drawer Footer: Shift Handoff & Theme Toggle -->
+      <div class="p-3 border-t border-slate-200 space-y-2">
+        <button id="btn-drawer-handoff" type="button" class="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-amber-400 text-slate-950 hover:bg-amber-300 active:scale-[0.98] transition text-xs font-extrabold shadow-sm">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25zM6.75 12h.008v.008H6.75V12zm0 3h.008v.008H6.75V15zm0 3h.008v.008H6.75V18z" />
+          </svg>
+          <span>Compile Shift Handoff Report</span>
+        </button>
+
         <button id="btn-theme-toggle" type="button" role="switch" aria-checked="false" class="w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-[0.98] transition">
           <span class="flex items-center gap-2.5 min-w-0">
             <svg id="theme-icon-moon" class="w-4 h-4 text-slate-700 shrink-0" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
@@ -942,32 +1065,10 @@
         </div>
       </div>
       <div id="warn-alert-details" class="rounded-xl bg-rose-50 border border-rose-200 p-3 space-y-1.5 text-xs text-rose-950 max-h-48 overflow-y-auto"></div>
-      <div class="flex items-center justify-end gap-2 pt-1">
+      <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
         <button id="btn-copy-warn-alert" type="button" class="px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-950 bg-amber-400 hover:bg-amber-300 active:scale-95 transition">Copy for Manager</button>
+        <button id="btn-mark-warn-alert-escalated" type="button" class="px-3.5 py-2.5 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 active:scale-95 transition">Mark Escalated</button>
         <button id="btn-close-warn-alert" type="button" class="px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 active:scale-95 shadow-sm transition">Acknowledge</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- ===================================================================== -->
-  <!-- RESET SHIFT CONFIRMATION MODAL                                        -->
-  <!-- ===================================================================== -->
-  <div id="reset-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs items-center justify-center p-4" role="dialog" aria-modal="true">
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-sm w-full p-5 space-y-4">
-      <div class="flex items-start gap-3">
-        <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
-          </svg>
-        </div>
-        <div>
-          <h3 class="text-base font-extrabold text-slate-900">Reset Entire Shift?</h3>
-          <p class="text-xs text-slate-500 mt-1 leading-relaxed">This clears all Cart, Jiffy Bin, and Declined statuses across Clusters G &rarr; A for a fresh shift. You can tap Undo right after if needed.</p>
-        </div>
-      </div>
-      <div class="flex items-center justify-end gap-2 pt-1">
-        <button id="btn-cancel-reset" type="button" class="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 active:scale-95 transition">Cancel</button>
-        <button id="btn-confirm-reset" type="button" class="px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 active:scale-95 shadow-sm transition">Yes, Reset Shift</button>
       </div>
     </div>
   </div>
@@ -1111,9 +1212,286 @@
   </div>
 
   <!-- ===================================================================== -->
+  <!-- REUSABLE CONFIRMATION MODAL                                           -->
+  <!-- ===================================================================== -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-[60] bg-slate-900/65 backdrop-blur-xs items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-sm w-full p-5 space-y-4">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h3 id="confirm-modal-title" class="text-base font-extrabold text-slate-900">Confirm Action</h3>
+          <p id="confirm-modal-message" class="text-xs text-slate-600 mt-1 leading-relaxed"></p>
+        </div>
+      </div>
+
+      <div id="confirm-modal-input-wrap" class="hidden">
+        <label id="confirm-modal-input-label" for="confirm-modal-input" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Optional Input</label>
+        <input id="confirm-modal-input" type="text" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900" />
+      </div>
+
+      <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
+        <button id="btn-confirm-modal-cancel" type="button" class="px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 active:scale-95 transition">Cancel</button>
+        <button id="btn-confirm-modal-secondary" type="button" class="hidden px-3.5 py-2.5 rounded-xl text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 active:scale-95 transition">Secondary</button>
+        <button id="btn-confirm-modal-ok" type="button" class="px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 active:scale-95 shadow-sm transition">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- END-OF-SHIFT MASTER HANDOFF REPORT MODAL                              -->
+  <!-- ===================================================================== -->
+  <div id="handoff-modal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-xs items-center justify-center p-3 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="handoff-modal-title">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
+        <div class="min-w-0">
+          <h3 id="handoff-modal-title" class="text-sm sm:text-base font-extrabold text-slate-900 truncate">End-of-Shift Master Handoff</h3>
+          <p class="text-[11px] text-slate-500 font-medium truncate">One combined Slack summary across all Safety Champion tools</p>
+        </div>
+        <button id="btn-close-handoff-x" type="button" aria-label="Close" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+        </button>
+      </div>
+
+      <div class="p-4 sm:p-5 overflow-y-auto space-y-3.5">
+        <div>
+          <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Include Sections</span>
+          <div class="flex flex-wrap gap-2">
+            <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-700 cursor-pointer select-none">
+              <input id="handoff-inc-stow" type="checkbox" checked class="w-3.5 h-3.5 rounded text-slate-900 focus:ring-slate-900" />
+              <span>Stow Carts</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-700 cursor-pointer select-none">
+              <input id="handoff-inc-audit" type="checkbox" checked class="w-3.5 h-3.5 rounded text-slate-900 focus:ring-slate-900" />
+              <span>End-of-Stow Audit</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-700 cursor-pointer select-none">
+              <input id="handoff-inc-shoutouts" type="checkbox" checked class="w-3.5 h-3.5 rounded text-slate-900 focus:ring-slate-900" />
+              <span>Shoutouts</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-700 cursor-pointer select-none">
+              <input id="handoff-inc-ppe" type="checkbox" checked class="w-3.5 h-3.5 rounded text-slate-900 focus:ring-slate-900" />
+              <span>PPE Status</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-700 cursor-pointer select-none">
+              <input id="handoff-inc-warnings" type="checkbox" checked class="w-3.5 h-3.5 rounded text-slate-900 focus:ring-slate-900" />
+              <span>Escalations / Warnings</span>
+            </label>
+          </div>
+        </div>
+
+        <textarea id="handoff-textarea" readonly rows="12" class="w-full rounded-xl border border-slate-300 bg-slate-50 p-3 text-xs font-mono text-slate-800 leading-relaxed focus:outline-none focus:ring-2 focus:ring-slate-900"></textarea>
+
+        <div class="flex items-center justify-end gap-2">
+          <button id="btn-close-handoff" type="button" class="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 active:scale-95 transition">Close</button>
+          <button id="btn-copy-handoff" type="button" class="px-4 py-2.5 rounded-xl text-xs font-extrabold text-slate-950 bg-amber-400 hover:bg-amber-300 active:scale-95 shadow-sm transition">Copy Handoff for Slack</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- BULK ASSOCIATE PASTE / CSV IMPORT MODAL                               -->
+  <!-- ===================================================================== -->
+  <div id="assoc-bulk-modal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-xs items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="assoc-bulk-modal-title">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-lg w-full p-5 space-y-4">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h3 id="assoc-bulk-modal-title" class="text-base font-extrabold text-slate-900">Bulk Import Associates</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Upload a CSV or paste one associate per line (e.g. <span class="font-mono">Jane Doe, jdoe</span> or <span class="font-mono">Jane Doe (@jdoe)</span>).</p>
+        </div>
+        <button id="btn-close-assoc-bulk-x" type="button" aria-label="Close" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+        </button>
+      </div>
+
+      <div>
+        <label for="assoc-bulk-file" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Optional CSV / TXT File</label>
+        <input id="assoc-bulk-file" type="file" accept=".csv,.txt,text/csv,text/plain" class="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-slate-100 file:text-slate-800 hover:file:bg-slate-200" />
+      </div>
+
+      <div>
+        <label for="assoc-bulk-textarea" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Paste Associate Roster</label>
+        <textarea id="assoc-bulk-textarea" rows="7" placeholder="Jane Doe, jdoe&#10;Alex Rivera, arivera&#10;Sam Patel (@spatel)" class="w-full rounded-xl border border-slate-300 bg-slate-50 p-3 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900"></textarea>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button id="btn-cancel-assoc-bulk" type="button" class="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 active:scale-95 transition">Cancel</button>
+        <button id="btn-confirm-assoc-bulk" type="button" class="px-4 py-2.5 rounded-xl text-xs font-extrabold text-white bg-slate-900 hover:bg-slate-800 active:scale-95 shadow-sm transition">Import Roster</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- STICKY BOTTOM QUICK-DOCK (STOW TRACKER & END-OF-STOW AUDIT)           -->
+  <!-- ===================================================================== -->
+  <div id="bottom-quick-dock" class="hidden fixed bottom-0 inset-x-0 z-30 pointer-events-none" role="region" aria-label="Quick scorecard and aisle filters">
+    <div class="max-w-3xl mx-auto px-2.5 sm:px-4 pb-2.5 sm:pb-3 pointer-events-auto">
+      <div id="bottom-quick-dock-card" class="rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200 shadow-2xl overflow-hidden">
+
+        <!-- EXPANDABLE PREVIEW & FILTERS DRAWER -->
+        <div id="dock-expanded-panel" class="hidden border-b border-slate-200">
+
+          <!-- STOW EXPANDED PREVIEW -->
+          <div id="dock-stow-panel" class="p-3 space-y-2.5">
+            <div class="grid grid-cols-4 gap-1.5">
+              <div class="rounded-xl bg-emerald-50 border border-emerald-200 px-2 py-1.5">
+                <span class="block text-[9px] font-bold uppercase tracking-wider text-emerald-800">Ready</span>
+                <div class="flex items-baseline gap-1 mt-0.5">
+                  <span id="dock-stow-compliant" class="text-sm font-extrabold text-emerald-700 leading-none">0/60</span>
+                  <span id="dock-stow-pct" class="text-[10px] font-extrabold text-emerald-700">0%</span>
+                </div>
+              </div>
+              <div class="rounded-xl bg-rose-50 border border-rose-200 px-2 py-1.5">
+                <span class="block text-[9px] font-bold uppercase tracking-wider text-rose-800">No Cart</span>
+                <span id="dock-stow-missing-carts" class="block text-sm font-extrabold text-rose-700 leading-none mt-0.5">0</span>
+              </div>
+              <div class="rounded-xl bg-amber-50 border border-amber-200 px-2 py-1.5">
+                <span class="block text-[9px] font-bold uppercase tracking-wider text-amber-800">No Bin</span>
+                <span id="dock-stow-missing-bins" class="block text-sm font-extrabold text-amber-700 leading-none mt-0.5">0</span>
+              </div>
+              <div class="rounded-xl bg-sky-50 border border-sky-200 px-2 py-1.5">
+                <span class="block text-[9px] font-bold uppercase tracking-wider text-sky-800">P2B Ext</span>
+                <span id="dock-stow-p2b" class="block text-sm font-extrabold text-sky-700 leading-none mt-0.5">0</span>
+              </div>
+            </div>
+
+            <div class="h-1.5 w-full rounded-full bg-slate-200 overflow-hidden">
+              <div id="dock-stow-bar" class="h-full rounded-full bg-emerald-500 transition-all duration-300" style="width: 0%"></div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2">
+              <div id="dock-stow-clusters" class="flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5"></div>
+              <button id="btn-dock-stow-missing" type="button" aria-pressed="false" class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200">
+                <span>Missing</span>
+                <span id="dock-stow-missing-count" class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-100 text-amber-900 leading-none">0</span>
+              </button>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 pt-0.5">
+              <button id="btn-dock-stow-export" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-extrabold bg-amber-400 text-slate-950 hover:bg-amber-300 active:scale-95 transition">
+                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" /></svg>
+                <span>Share / Export</span>
+              </button>
+              <button id="btn-dock-scroll-top-stow" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 active:scale-95 transition">
+                <span>Top &uarr;</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- AUDIT EXPANDED PREVIEW -->
+          <div id="dock-audit-panel" class="hidden p-3 space-y-2.5">
+            <div class="grid grid-cols-4 gap-1.5">
+              <div id="dock-audit-card-overall" class="rounded-xl bg-slate-50 border border-slate-200 px-2 py-1.5">
+                <span class="block text-[9px] font-bold uppercase tracking-wider text-slate-500">Overall</span>
+                <div class="flex items-baseline justify-between gap-1 mt-0.5">
+                  <span id="dock-audit-overall" class="text-sm font-extrabold text-slate-700 leading-none">--</span>
+                  <span id="dock-audit-overall-pct" class="text-[10px] font-bold text-slate-500">--%</span>
+                </div>
+              </div>
+              <div id="dock-audit-card-clean" class="rounded-xl bg-slate-50 border border-slate-200 px-2 py-1.5">
+                <span class="block text-[9px] font-bold uppercase tracking-wider text-slate-500">Clean</span>
+                <div class="flex items-baseline justify-between gap-1 mt-0.5">
+                  <span id="dock-audit-clean" class="text-sm font-extrabold text-slate-700 leading-none">--</span>
+                  <span id="dock-audit-clean-sub" class="text-[10px] font-bold text-slate-500">0/0</span>
+                </div>
+              </div>
+              <div id="dock-audit-card-tidy" class="rounded-xl bg-slate-50 border border-slate-200 px-2 py-1.5">
+                <span class="block text-[9px] font-bold uppercase tracking-wider text-slate-500">Tidiness</span>
+                <div class="flex items-baseline justify-between gap-1 mt-0.5">
+                  <span id="dock-audit-tidy" class="text-sm font-extrabold text-slate-700 leading-none">--</span>
+                  <span id="dock-audit-tidy-sub" class="text-[10px] font-bold text-slate-500">0/0</span>
+                </div>
+              </div>
+              <div id="dock-audit-card-zip" class="rounded-xl bg-slate-50 border border-slate-200 px-2 py-1.5">
+                <span class="block text-[9px] font-bold uppercase tracking-wider text-slate-500">Zipping</span>
+                <div class="flex items-baseline justify-between gap-1 mt-0.5">
+                  <span id="dock-audit-zip" class="text-sm font-extrabold text-slate-700 leading-none">--</span>
+                  <span id="dock-audit-zip-pct" class="text-[10px] font-bold text-slate-500">--%</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="h-1.5 w-full rounded-full bg-slate-200 overflow-hidden">
+              <div id="dock-audit-bar" class="h-full rounded-full bg-emerald-500 transition-all duration-300" style="width: 0%"></div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1 text-[10px] font-bold">
+              <span class="px-1.5 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200">Dirty: <strong id="dock-audit-dirty">0</strong></span>
+              <span class="px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200">Not Tidy: <strong id="dock-audit-messy">0</strong></span>
+              <span class="px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200">Partial: <strong id="dock-audit-partial">0</strong></span>
+              <span class="px-1.5 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200">Open: <strong id="dock-audit-open">0</strong></span>
+            </div>
+
+            <div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-1.5">
+              <div id="dock-audit-clusters" class="flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5"></div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button id="btn-dock-audit-unchecked" type="button" aria-pressed="false" class="inline-flex items-center gap-1 px-2 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200">
+                  <span>Unchecked</span>
+                  <span id="dock-audit-unchecked-count" class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-slate-200 text-slate-800 leading-none">87</span>
+                </button>
+                <button id="btn-dock-audit-issues" type="button" aria-pressed="false" class="inline-flex items-center gap-1 px-2 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200">
+                  <span>Issues</span>
+                  <span id="dock-audit-issues-count" class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-100 text-amber-900 leading-none">0</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 pt-0.5">
+              <div class="flex items-center gap-1.5">
+                <button id="btn-dock-audit-save" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold bg-emerald-500 text-white hover:bg-emerald-400 active:scale-95 transition">Save Shift</button>
+                <button id="btn-dock-audit-export" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold bg-amber-400 text-slate-950 hover:bg-amber-300 active:scale-95 transition">Share / Export</button>
+              </div>
+              <button id="btn-dock-scroll-top-audit" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 active:scale-95 transition">
+                <span>Top &uarr;</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- COMPACT ALWAYS-VISIBLE BAR -->
+        <div class="px-2.5 sm:px-3 py-2 flex items-center justify-between gap-2">
+          <button id="btn-dock-toggle" type="button" aria-expanded="false" aria-controls="dock-expanded-panel" class="flex-1 min-w-0 flex items-center gap-2 text-left rounded-xl px-1.5 py-1 hover:bg-slate-100 active:scale-[0.99] transition">
+            <!-- Stow Bar Summary -->
+            <div id="dock-bar-stow" class="flex items-center gap-2 min-w-0 flex-wrap">
+              <span id="dock-bar-stow-pct" class="px-2 py-0.5 rounded-lg text-xs font-extrabold bg-emerald-600 text-white shrink-0">0%</span>
+              <span id="dock-bar-stow-frac" class="text-xs font-extrabold text-slate-900 shrink-0">0/60</span>
+              <span id="dock-bar-stow-missing" class="text-[11px] font-bold text-amber-700 truncate">0 Carts &bull; 0 Bins</span>
+            </div>
+
+            <!-- Audit Bar Summary -->
+            <div id="dock-bar-audit" class="hidden flex items-center gap-2 min-w-0 flex-wrap">
+              <span id="dock-bar-audit-grade" class="px-2 py-0.5 rounded-lg text-xs font-extrabold bg-slate-200 text-slate-700 shrink-0">--</span>
+              <span id="dock-bar-audit-prog" class="text-xs font-extrabold text-slate-900 shrink-0">0/87</span>
+              <span id="dock-bar-audit-issues" class="text-[11px] font-bold text-slate-500 truncate">0 issues</span>
+            </div>
+          </button>
+
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="btn-dock-bar-quick-filter" type="button" aria-pressed="false" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200">
+              <span id="dock-bar-quick-filter-label">Missing</span>
+              <span id="dock-bar-quick-filter-count" class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-100 text-amber-900 leading-none">0</span>
+            </button>
+            <button id="btn-dock-toggle-pill" type="button" aria-label="Toggle scorecard and filters preview" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold bg-slate-900 text-white hover:bg-slate-800 active:scale-95 transition">
+              <span id="dock-toggle-label" class="hidden sm:inline">Preview</span>
+              <svg id="dock-chevron" class="w-3.5 h-3.5 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 15.75l7.5-7.5 7.5 7.5" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
   <!-- TOAST NOTIFICATION                                                    -->
   <!-- ===================================================================== -->
-  <div id="toast" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-40 items-center gap-3 px-4 py-3 rounded-2xl bg-slate-900 text-white text-xs font-semibold shadow-lg border border-slate-700 max-w-[92vw]" role="status" aria-live="polite">
+  <div id="toast" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-40 items-center gap-3 px-4 py-3 rounded-2xl bg-slate-900 text-white text-xs font-semibold shadow-lg border border-slate-700 max-w-[92vw]" role="status" aria-live="polite">
     <span id="toast-message" class="truncate"></span>
     <button id="toast-undo" type="button" class="hidden shrink-0 px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 font-extrabold hover:bg-amber-300 active:scale-95 transition">Undo</button>
   </div>

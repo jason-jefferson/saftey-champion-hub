@@ -48,11 +48,14 @@ const DEFAULT_PPE_INVENTORY = {
 };
 
 const STORAGE_KEY = 'safety_champion_stow_cart_tracker_v1';
+const SHOUTOUTS_STORAGE_KEY = 'safety_champion_shoutouts_v1';
+const PPE_STORAGE_KEY = 'safety_champion_ppe_v1';
 const ASSOCIATES_STORAGE_KEY = 'safety_champion_associates_v1';
 const WARNINGS_STORAGE_KEY = 'safety_champion_warnings_v1';
 const AUDIT_STORAGE_KEY = 'safety_champion_end_of_stow_audit_v1';
 const AUDIT_HISTORY_STORAGE_KEY = 'safety_champion_end_of_stow_audit_history_v1';
 const THEME_STORAGE_KEY = 'safety_champion_theme_v1';
+const SHIFT_ROLLOVER_MS = 18 * 60 * 60 * 1000;
 const WARNING_WINDOW_DAYS = 14;
 const WARNING_WINDOW_MS = WARNING_WINDOW_DAYS * 24 * 60 * 60 * 1000;
 const WARNING_ESCALATION_THRESHOLD = 3;
@@ -80,7 +83,10 @@ let state = {
   collapsed: {},
   activeCluster: 'ALL',
   missingOnly: false,
+  allRecognitions: [],
   recognitions: [],
+  shoutoutFilter: 'shift',
+  selectedSoZone: 'Dock Area',
   associates: [],
   editingAssociateId: null,
   assocIncompleteOnly: false,
@@ -91,20 +97,23 @@ let state = {
   auditCollapsed: {},
   auditCluster: 'ALL',
   auditIssuesOnly: false,
+  auditUncheckedOnly: false,
   auditSubTab: 'current',
   auditHistory: [],
   ppeInventory: JSON.parse(JSON.stringify(DEFAULT_PPE_INVENTORY)),
   ppeCheckouts: [],
   selectedPpeType: 'cold',
   selectedPpeSize: 'L',
+  bottomDockOpen: false,
 };
 
-let previousAislesSnapshot = null;
-let previousAuditSnapshot = null;
-let previousAuditHistorySnapshot = null;
+let pendingUndoCallback = null;
+let currentExportMode = 'audit';
 let currentAuditExportPayload = null;
 let toastTimeout = null;
 let currentAlertReportText = '';
+let currentAlertAssociateKey = '';
+let activeConfirmHandlers = null;
 
 const isFirebaseConfigured = Boolean(firebaseConfig.apiKey) && firebaseConfig.apiKey !== 'YOUR_API_KEY';
 let db = null;
@@ -131,14 +140,22 @@ const elSyncStatusPill = document.getElementById('sync-status-pill');
 const elSyncStatusDot = document.getElementById('sync-status-dot');
 const elSyncStatusText = document.getElementById('sync-status-text');
 const elHubSubtitle = document.getElementById('hub-subtitle');
-const elStowHeaderActions = document.getElementById('stow-header-actions');
-const elStowHeaderControls = document.getElementById('stow-header-controls');
+const elMenuAlertDot = document.getElementById('menu-alert-dot');
+const elBtnOpenHandoff = document.getElementById('btn-open-handoff');
+const elBtnDrawerHandoff = document.getElementById('btn-drawer-handoff');
+const elQuickTabBar = document.getElementById('quick-tab-bar');
 const elTabBadgeStow = document.getElementById('tab-badge-stow');
 const elTabBadgeAudit = document.getElementById('tab-badge-audit');
 const elTabBadgeShoutouts = document.getElementById('tab-badge-shoutouts');
 const elTabBadgePpe = document.getElementById('tab-badge-ppe');
 const elTabBadgeAssociates = document.getElementById('tab-badge-associates');
 const elTabBadgeWarnings = document.getElementById('tab-badge-warnings');
+const elQuickBadgeStow = document.getElementById('quick-badge-stow');
+const elQuickBadgeAudit = document.getElementById('quick-badge-audit');
+const elQuickBadgeShoutouts = document.getElementById('quick-badge-shoutouts');
+const elQuickBadgePpe = document.getElementById('quick-badge-ppe');
+const elQuickBadgeAssociates = document.getElementById('quick-badge-associates');
+const elQuickBadgeWarnings = document.getElementById('quick-badge-warnings');
 const elBtnMenuToggle = document.getElementById('btn-menu-toggle');
 const elBtnMenuClose = document.getElementById('btn-menu-close');
 const elHubMenuOverlay = document.getElementById('hub-menu-overlay');
@@ -152,6 +169,7 @@ const elThemeToggleTrack = document.getElementById('theme-toggle-track');
 const elThemeToggleThumb = document.getElementById('theme-toggle-thumb');
 
 // Stow DOM
+const elStowProgressText = document.getElementById('stow-progress-text');
 const elStatCompliant = document.getElementById('stat-compliant');
 const elStatRequiredTotal = document.getElementById('stat-required-total');
 const elStatCompliantPct = document.getElementById('stat-compliant-pct');
@@ -161,30 +179,35 @@ const elStatP2bCarts = document.getElementById('stat-p2b-carts');
 const elComplianceBar = document.getElementById('compliance-bar');
 const elClusterPills = document.getElementById('cluster-pills');
 const elBtnMissingOnly = document.getElementById('btn-missing-only');
+const elStowMissingCount = document.getElementById('stow-missing-count');
 const elClustersContainer = document.getElementById('clusters-container');
 const elEmptyState = document.getElementById('empty-state');
 const elBtnClearFilters = document.getElementById('btn-clear-filters');
 const elBtnCopySummary = document.getElementById('btn-copy-summary');
-const elCopyIconDefault = document.getElementById('copy-icon-default');
-const elCopyIconCheck = document.getElementById('copy-icon-check');
-const elCopyBtnLabel = document.getElementById('copy-btn-label');
-const elCopyBtnLabelSm = document.getElementById('copy-btn-label-sm');
 const elBtnResetShift = document.getElementById('btn-reset-shift');
 
 // Shoutouts DOM
 const elSoAssociate = document.getElementById('so-associate');
 const elSoAssociateDropdown = document.getElementById('so-associate-dropdown');
 const elSoBehaviorChips = document.getElementById('so-behavior-chips');
-const elSoZone = document.getElementById('so-zone');
+const elSoCustomBehavior = document.getElementById('so-custom-behavior');
+const elSoZonePills = document.getElementById('so-zone-pills');
 const elSoPhase = document.getElementById('so-phase');
 const elSoPhaseBadge = document.getElementById('so-phase-badge');
 const elSoNote = document.getElementById('so-note');
 const elBtnSaveShoutout = document.getElementById('btn-save-shoutout');
+const elSoLogTitle = document.getElementById('so-log-title');
 const elSoTotalCount = document.getElementById('so-total-count');
+const elSoCountLabel = document.getElementById('so-count-label');
 const elSoLogList = document.getElementById('so-log-list');
 const elSoEmptyState = document.getElementById('so-empty-state');
+const elSoEmptyTitle = document.getElementById('so-empty-title');
+const elSoEmptySub = document.getElementById('so-empty-sub');
 const elBtnCopySoSlack = document.getElementById('btn-copy-so-slack');
 const elBtnCopySoWhs = document.getElementById('btn-copy-so-whs');
+const elBtnExportSoCsv = document.getElementById('btn-export-so-csv');
+const elSoSearch = document.getElementById('so-search');
+const elBtnClearSoSearch = document.getElementById('btn-clear-so-search');
 
 // PPE DOM
 const elPpeStatColdAvail = document.getElementById('ppe-stat-cold-avail');
@@ -204,13 +227,18 @@ const elPpeSizePills = document.getElementById('ppe-size-pills');
 const elBtnPpeCheckout = document.getElementById('btn-ppe-checkout');
 const elPpeActiveCount = document.getElementById('ppe-active-count');
 const elPpeReturnedCount = document.getElementById('ppe-returned-count');
+const elPpeActiveSearch = document.getElementById('ppe-active-search');
+const elBtnClearPpeSearch = document.getElementById('btn-clear-ppe-search');
 const elPpeActiveList = document.getElementById('ppe-active-list');
 const elPpeActiveEmpty = document.getElementById('ppe-active-empty');
+const elPpeActiveEmptyText = document.getElementById('ppe-active-empty-text');
 const elBtnPpeCopy = document.getElementById('btn-ppe-copy');
 const elBtnPpeEndShift = document.getElementById('btn-ppe-end-shift');
 const elBtnToggleInv = document.getElementById('btn-toggle-inv');
 const elInvChevron = document.getElementById('inv-chevron');
 const elPpeInvPanel = document.getElementById('ppe-inventory-panel');
+const elPpeWashTotal = document.getElementById('ppe-wash-total');
+const elBtnPpeClearWash = document.getElementById('btn-ppe-clear-wash');
 const elPpeInvGrid = document.getElementById('ppe-inventory-grid');
 
 // Associates Directory DOM
@@ -224,6 +252,8 @@ const elAssocIncompleteSummary = document.getElementById('assoc-incomplete-summa
 const elAssocIncompleteCount = document.getElementById('assoc-incomplete-count');
 const elBtnImportAssociates = document.getElementById('btn-import-associates');
 const elBtnImportAssociatesLabel = document.getElementById('btn-import-associates-label');
+const elBtnBulkImportAssociates = document.getElementById('btn-bulk-import-associates');
+const elBtnExportAssociatesCsv = document.getElementById('btn-export-associates-csv');
 const elAssocSearch = document.getElementById('assoc-search');
 const elBtnClearAssocSearch = document.getElementById('btn-clear-assoc-search');
 const elBtnAssocIncompleteOnly = document.getElementById('btn-assoc-incomplete-only');
@@ -232,6 +262,12 @@ const elAssocList = document.getElementById('assoc-list');
 const elAssocEmptyState = document.getElementById('assoc-empty-state');
 const elAssocEmptyTitle = document.getElementById('assoc-empty-title');
 const elAssocEmptySub = document.getElementById('assoc-empty-sub');
+const elAssocBulkModal = document.getElementById('assoc-bulk-modal');
+const elBtnCloseAssocBulkX = document.getElementById('btn-close-assoc-bulk-x');
+const elAssocBulkFile = document.getElementById('assoc-bulk-file');
+const elAssocBulkTextarea = document.getElementById('assoc-bulk-textarea');
+const elBtnCancelAssocBulk = document.getElementById('btn-cancel-assoc-bulk');
+const elBtnConfirmAssocBulk = document.getElementById('btn-confirm-assoc-bulk');
 
 // Safety Warnings DOM
 const elWarnStatActive = document.getElementById('warn-stat-active');
@@ -240,14 +276,19 @@ const elWarnStatExpired = document.getElementById('warn-stat-expired');
 const elWarnEscalationCard = document.getElementById('warn-escalation-card');
 const elWarnEscalationCount = document.getElementById('warn-escalation-count');
 const elWarnEscalationList = document.getElementById('warn-escalation-list');
+const elWarnBreakdownCard = document.getElementById('warn-breakdown-card');
+const elWarnBreakdownList = document.getElementById('warn-breakdown-list');
 const elWarnAssociateAlert = document.getElementById('warn-associate-alert');
 const elWarnAssociate = document.getElementById('warn-associate');
 const elWarnAssociateDropdown = document.getElementById('warn-associate-dropdown');
 const elWarnInfractionChips = document.getElementById('warn-infraction-chips');
+const elWarnCustomInfractionWrap = document.getElementById('warn-custom-infraction-wrap');
+const elWarnCustomInfraction = document.getElementById('warn-custom-infraction');
 const elWarnNote = document.getElementById('warn-note');
 const elBtnSaveWarning = document.getElementById('btn-save-warning');
 const elWarnLogSubtitle = document.getElementById('warn-log-subtitle');
 const elBtnCopyWarnings = document.getElementById('btn-copy-warnings');
+const elBtnExportWarningsCsv = document.getElementById('btn-export-warnings-csv');
 const elWarnSearch = document.getElementById('warn-search');
 const elBtnClearWarnSearch = document.getElementById('btn-clear-warn-search');
 const elWarnLogList = document.getElementById('warn-log-list');
@@ -259,6 +300,7 @@ const elWarnAlertAssociate = document.getElementById('warn-alert-associate');
 const elWarnAlertCount = document.getElementById('warn-alert-count');
 const elWarnAlertDetails = document.getElementById('warn-alert-details');
 const elBtnCopyWarnAlert = document.getElementById('btn-copy-warn-alert');
+const elBtnMarkWarnAlertEscalated = document.getElementById('btn-mark-warn-alert-escalated');
 const elBtnCloseWarnAlert = document.getElementById('btn-close-warn-alert');
 
 // End-of-Stow Audit DOM
@@ -292,10 +334,14 @@ const elAuditHistoryCountBadge = document.getElementById('audit-history-count-ba
 const elAuditCurrentView = document.getElementById('audit-current-view');
 const elAuditHistoryView = document.getElementById('audit-history-view');
 const elAuditClusterPills = document.getElementById('audit-cluster-pills');
+const elBtnAuditUncheckedOnly = document.getElementById('btn-audit-unchecked-only');
+const elAuditUncheckedCount = document.getElementById('audit-unchecked-count');
 const elBtnAuditIssuesOnly = document.getElementById('btn-audit-issues-only');
 const elAuditIssuesCount = document.getElementById('audit-issues-count');
 const elAuditClustersContainer = document.getElementById('audit-clusters-container');
 const elAuditEmptyState = document.getElementById('audit-empty-state');
+const elAuditEmptyTitle = document.getElementById('audit-empty-title');
+const elAuditEmptySub = document.getElementById('audit-empty-sub');
 const elBtnAuditClearFilters = document.getElementById('btn-audit-clear-filters');
 
 // Audit History DOM
@@ -343,9 +389,25 @@ const elBtnAuditCopyCompactText = document.getElementById('btn-audit-copy-compac
 const elAuditExportTextPreview = document.getElementById('audit-export-text-preview');
 
 // Modals & Toast DOM
-const elResetModal = document.getElementById('reset-modal');
-const elBtnCancelReset = document.getElementById('btn-cancel-reset');
-const elBtnConfirmReset = document.getElementById('btn-confirm-reset');
+const elConfirmModal = document.getElementById('confirm-modal');
+const elConfirmModalTitle = document.getElementById('confirm-modal-title');
+const elConfirmModalMessage = document.getElementById('confirm-modal-message');
+const elConfirmModalInputWrap = document.getElementById('confirm-modal-input-wrap');
+const elConfirmModalInputLabel = document.getElementById('confirm-modal-input-label');
+const elConfirmModalInput = document.getElementById('confirm-modal-input');
+const elBtnConfirmModalCancel = document.getElementById('btn-confirm-modal-cancel');
+const elBtnConfirmModalSecondary = document.getElementById('btn-confirm-modal-secondary');
+const elBtnConfirmModalOk = document.getElementById('btn-confirm-modal-ok');
+const elHandoffModal = document.getElementById('handoff-modal');
+const elBtnCloseHandoffX = document.getElementById('btn-close-handoff-x');
+const elHandoffIncStow = document.getElementById('handoff-inc-stow');
+const elHandoffIncAudit = document.getElementById('handoff-inc-audit');
+const elHandoffIncShoutouts = document.getElementById('handoff-inc-shoutouts');
+const elHandoffIncPpe = document.getElementById('handoff-inc-ppe');
+const elHandoffIncWarnings = document.getElementById('handoff-inc-warnings');
+const elHandoffTextarea = document.getElementById('handoff-textarea');
+const elBtnCopyHandoff = document.getElementById('btn-copy-handoff');
+const elBtnCloseHandoff = document.getElementById('btn-close-handoff');
 const elSummaryModal = document.getElementById('summary-modal');
 const elSummaryTextarea = document.getElementById('summary-textarea');
 const elBtnSelectSummary = document.getElementById('btn-select-summary');
@@ -354,6 +416,65 @@ const elBtnCloseSummaryX = document.getElementById('btn-close-summary-x');
 const elToast = document.getElementById('toast');
 const elToastMessage = document.getElementById('toast-message');
 const elToastUndo = document.getElementById('toast-undo');
+
+// Sticky Bottom Quick-Dock DOM
+const elBottomQuickDock = document.getElementById('bottom-quick-dock');
+const elDockExpandedPanel = document.getElementById('dock-expanded-panel');
+const elDockStowPanel = document.getElementById('dock-stow-panel');
+const elDockStowCompliant = document.getElementById('dock-stow-compliant');
+const elDockStowPct = document.getElementById('dock-stow-pct');
+const elDockStowMissingCarts = document.getElementById('dock-stow-missing-carts');
+const elDockStowMissingBins = document.getElementById('dock-stow-missing-bins');
+const elDockStowP2b = document.getElementById('dock-stow-p2b');
+const elDockStowBar = document.getElementById('dock-stow-bar');
+const elDockStowClusters = document.getElementById('dock-stow-clusters');
+const elBtnDockStowMissing = document.getElementById('btn-dock-stow-missing');
+const elDockStowMissingCount = document.getElementById('dock-stow-missing-count');
+const elBtnDockStowExport = document.getElementById('btn-dock-stow-export');
+const elBtnDockScrollTopStow = document.getElementById('btn-dock-scroll-top-stow');
+
+const elDockAuditPanel = document.getElementById('dock-audit-panel');
+const elDockAuditCardOverall = document.getElementById('dock-audit-card-overall');
+const elDockAuditOverall = document.getElementById('dock-audit-overall');
+const elDockAuditOverallPct = document.getElementById('dock-audit-overall-pct');
+const elDockAuditCardClean = document.getElementById('dock-audit-card-clean');
+const elDockAuditClean = document.getElementById('dock-audit-clean');
+const elDockAuditCleanSub = document.getElementById('dock-audit-clean-sub');
+const elDockAuditCardTidy = document.getElementById('dock-audit-card-tidy');
+const elDockAuditTidy = document.getElementById('dock-audit-tidy');
+const elDockAuditTidySub = document.getElementById('dock-audit-tidy-sub');
+const elDockAuditCardZip = document.getElementById('dock-audit-card-zip');
+const elDockAuditZip = document.getElementById('dock-audit-zip');
+const elDockAuditZipPct = document.getElementById('dock-audit-zip-pct');
+const elDockAuditBar = document.getElementById('dock-audit-bar');
+const elDockAuditDirty = document.getElementById('dock-audit-dirty');
+const elDockAuditMessy = document.getElementById('dock-audit-messy');
+const elDockAuditPartial = document.getElementById('dock-audit-partial');
+const elDockAuditOpen = document.getElementById('dock-audit-open');
+const elDockAuditClusters = document.getElementById('dock-audit-clusters');
+const elBtnDockAuditUnchecked = document.getElementById('btn-dock-audit-unchecked');
+const elDockAuditUncheckedCount = document.getElementById('dock-audit-unchecked-count');
+const elBtnDockAuditIssues = document.getElementById('btn-dock-audit-issues');
+const elDockAuditIssuesCount = document.getElementById('dock-audit-issues-count');
+const elBtnDockAuditSave = document.getElementById('btn-dock-audit-save');
+const elBtnDockAuditExport = document.getElementById('btn-dock-audit-export');
+const elBtnDockScrollTopAudit = document.getElementById('btn-dock-scroll-top-audit');
+
+const elBtnDockToggle = document.getElementById('btn-dock-toggle');
+const elDockBarStow = document.getElementById('dock-bar-stow');
+const elDockBarStowPct = document.getElementById('dock-bar-stow-pct');
+const elDockBarStowFrac = document.getElementById('dock-bar-stow-frac');
+const elDockBarStowMissing = document.getElementById('dock-bar-stow-missing');
+const elDockBarAudit = document.getElementById('dock-bar-audit');
+const elDockBarAuditGrade = document.getElementById('dock-bar-audit-grade');
+const elDockBarAuditProg = document.getElementById('dock-bar-audit-prog');
+const elDockBarAuditIssues = document.getElementById('dock-bar-audit-issues');
+const elBtnDockBarQuickFilter = document.getElementById('btn-dock-bar-quick-filter');
+const elDockBarQuickFilterLabel = document.getElementById('dock-bar-quick-filter-label');
+const elDockBarQuickFilterCount = document.getElementById('dock-bar-quick-filter-count');
+const elBtnDockTogglePill = document.getElementById('btn-dock-toggle-pill');
+const elDockToggleLabel = document.getElementById('dock-toggle-label');
+const elDockChevron = document.getElementById('dock-chevron');
 
 // -----------------------------------------------------------------------
 // 4. SHARED HELPERS & TAB SWITCHING
@@ -556,6 +677,39 @@ function closeMenu() {
 
 const VALID_HUB_TABS = ['tab-stow', 'tab-audit', 'tab-shoutouts', 'tab-ppe', 'tab-associates', 'tab-warnings'];
 
+function formatSlackMention(raw) {
+  const str = String(raw || '').trim();
+  if (!str) return '';
+  const stripped = str.replace(/^@+/, '');
+  const parsed = parseAssociateInput(stripped);
+  if (parsed.login) {
+    return `@${parsed.login.replace(/^@+/, '')}`;
+  }
+  const match = findAssociateMatch(stripped);
+  if (match && match.login) {
+    return `@${match.login.trim().replace(/^@+/, '')}`;
+  }
+  if (!/\s/.test(stripped)) {
+    return `@${stripped}`;
+  }
+  return stripped;
+}
+
+function updateGlobalAlertIndicators() {
+  const openFollowups = (state.ppeCheckouts || []).filter((c) => c.status === 'followup').length;
+  let unackEscalations = 0;
+  try {
+    const byAssoc = getActiveWarningsByAssociate();
+    unackEscalations = [...byAssoc.values()].filter(
+      (g) => g.warnings.length >= WARNING_ESCALATION_THRESHOLD && !getEscalationGroupStatus(g.warnings).isEscalated
+    ).length;
+  } catch (err) {}
+
+  if (elMenuAlertDot) {
+    elMenuAlertDot.classList.toggle('hidden', openFollowups === 0 && unackEscalations === 0);
+  }
+}
+
 function switchHubTab(tabId, { persist = true } = {}) {
   const resolvedTab = VALID_HUB_TABS.includes(tabId) ? tabId : 'tab-stow';
   state.activeTab = resolvedTab;
@@ -572,9 +726,14 @@ function switchHubTab(tabId, { persist = true } = {}) {
     else btn.removeAttribute('aria-current');
   });
 
-  const isStow = resolvedTab === 'tab-stow';
-  elStowHeaderActions.classList.toggle('hidden', !isStow);
-  elStowHeaderControls.classList.toggle('hidden', !isStow);
+  document.querySelectorAll('.quick-tab-btn').forEach((btn) => {
+    const isTarget = btn.getAttribute('data-hub-tab') === resolvedTab;
+    btn.className = isTarget
+      ? 'quick-tab-btn shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 bg-slate-900 text-white border-slate-900 shadow-sm'
+      : 'quick-tab-btn shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200';
+    if (isTarget) btn.setAttribute('aria-current', 'page');
+    else btn.removeAttribute('aria-current');
+  });
 
   if (resolvedTab === 'tab-stow') {
     elHubSubtitle.textContent = 'Stow Cart & Jiffy Bin Audit (Clusters G → A)';
@@ -601,6 +760,312 @@ function switchHubTab(tabId, { persist = true } = {}) {
       history.replaceState(null, '', `#${resolvedTab}`);
     } catch (err) {}
   }
+
+  window.scrollTo({ top: 0, behavior: 'auto' });
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'auto' }));
+  }
+
+  state.bottomDockOpen = false;
+  renderBottomDock();
+}
+
+function getCompactGradeCardClasses(letter) {
+  switch (letter) {
+    case 'A':
+      return { card: 'rounded-xl bg-emerald-50 border border-emerald-200 px-2 py-1.5', letter: 'text-sm font-extrabold text-emerald-700 leading-none', sub: 'text-[10px] font-bold text-emerald-700' };
+    case 'B':
+      return { card: 'rounded-xl bg-sky-50 border border-sky-200 px-2 py-1.5', letter: 'text-sm font-extrabold text-sky-700 leading-none', sub: 'text-[10px] font-bold text-sky-700' };
+    case 'C':
+      return { card: 'rounded-xl bg-amber-50 border border-amber-200 px-2 py-1.5', letter: 'text-sm font-extrabold text-amber-700 leading-none', sub: 'text-[10px] font-bold text-amber-800' };
+    case 'D':
+      return { card: 'rounded-xl bg-amber-100 border border-amber-300 px-2 py-1.5', letter: 'text-sm font-extrabold text-amber-900 leading-none', sub: 'text-[10px] font-bold text-amber-900' };
+    case 'F':
+      return { card: 'rounded-xl bg-rose-50 border border-rose-200 px-2 py-1.5', letter: 'text-sm font-extrabold text-rose-700 leading-none', sub: 'text-[10px] font-bold text-rose-700' };
+    default:
+      return { card: 'rounded-xl bg-slate-50 border border-slate-200 px-2 py-1.5', letter: 'text-sm font-extrabold text-slate-700 leading-none', sub: 'text-[10px] font-bold text-slate-500' };
+  }
+}
+
+function renderBottomDock() {
+  if (!elBottomQuickDock) return;
+  const isStow = state.activeTab === 'tab-stow';
+  const isAuditCurrent = state.activeTab === 'tab-audit' && state.auditSubTab === 'current';
+  const shouldShow = isStow || isAuditCurrent;
+
+  elBottomQuickDock.classList.toggle('hidden', !shouldShow);
+  if (!shouldShow) return;
+
+  const isOpen = Boolean(state.bottomDockOpen);
+  if (elDockExpandedPanel) elDockExpandedPanel.classList.toggle('hidden', !isOpen);
+  if (elBtnDockToggle) elBtnDockToggle.setAttribute('aria-expanded', String(isOpen));
+  if (elDockToggleLabel) elDockToggleLabel.textContent = isOpen ? 'Hide' : 'Preview';
+  if (elDockChevron) elDockChevron.classList.toggle('rotate-180', isOpen);
+
+  if (elDockStowPanel) elDockStowPanel.classList.toggle('hidden', !isStow);
+  if (elDockAuditPanel) elDockAuditPanel.classList.toggle('hidden', !isAuditCurrent);
+  if (elDockBarStow) elDockBarStow.classList.toggle('hidden', !isStow);
+  if (elDockBarAudit) elDockBarAudit.classList.toggle('hidden', !isAuditCurrent);
+
+  const pillOptions = ['ALL', ...CLUSTERS.map((c) => c.id)];
+
+  if (isStow) {
+    const m = calculateMetrics();
+    const pct = m.totalRequired > 0 ? Math.round((m.requiredCompliant / m.totalRequired) * 100) : 0;
+    const missingTotal = CLUSTERS.reduce(
+      (sum, cluster) => sum + cluster.aisles.filter((a) => isAisleMissing(a)).length,
+      0
+    );
+
+    if (elDockBarStowPct) {
+      elDockBarStowPct.textContent = `${pct}%`;
+      elDockBarStowPct.className = pct >= 90
+        ? 'px-2 py-0.5 rounded-lg text-xs font-extrabold bg-emerald-600 text-white shrink-0'
+        : (pct >= 70
+          ? 'px-2 py-0.5 rounded-lg text-xs font-extrabold bg-amber-400 text-slate-950 shrink-0'
+          : 'px-2 py-0.5 rounded-lg text-xs font-extrabold bg-rose-600 text-white shrink-0');
+    }
+    if (elDockBarStowFrac) elDockBarStowFrac.textContent = `${m.requiredCompliant}/${m.totalRequired}`;
+    if (elDockBarStowMissing) {
+      if (m.missingCarts === 0 && m.missingBins === 0) {
+        elDockBarStowMissing.textContent = 'All Ready';
+        elDockBarStowMissing.className = 'text-[11px] font-bold text-emerald-700 truncate';
+      } else {
+        elDockBarStowMissing.textContent = `${m.missingCarts}C · ${m.missingBins}B missing`;
+        elDockBarStowMissing.className = 'text-[11px] font-bold text-amber-700 truncate';
+      }
+    }
+
+    if (elDockStowCompliant) elDockStowCompliant.textContent = `${m.requiredCompliant}/${m.totalRequired}`;
+    if (elDockStowPct) elDockStowPct.textContent = `${pct}%`;
+    if (elDockStowMissingCarts) elDockStowMissingCarts.textContent = String(m.missingCarts);
+    if (elDockStowMissingBins) elDockStowMissingBins.textContent = String(m.missingBins);
+    if (elDockStowP2b) elDockStowP2b.textContent = String(m.extraP2bCarts);
+    if (elDockStowBar) elDockStowBar.style.width = `${pct}%`;
+
+    if (elDockStowClusters) {
+      elDockStowClusters.innerHTML = pillOptions.map((opt) => {
+        const isActive = state.activeCluster === opt;
+        const clusterObj = CLUSTERS.find((c) => c.id === opt);
+        const isOptional = clusterObj && !clusterObj.required;
+        let cls = 'shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold transition active:scale-95 border ';
+        cls += isActive
+          ? (isOptional ? 'bg-sky-600 text-white border-sky-600 shadow-sm' : 'bg-slate-900 text-white border-slate-900 shadow-sm')
+          : (isOptional ? 'bg-sky-50 text-sky-800 border-sky-200 hover:bg-sky-100' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100');
+        return `<button type="button" data-dock-stow-cluster="${opt}" class="${cls}">${opt === 'ALL' ? 'All' : opt}</button>`;
+      }).join('');
+    }
+
+    if (elDockStowMissingCount) elDockStowMissingCount.textContent = String(missingTotal);
+    if (elBtnDockStowMissing) {
+      elBtnDockStowMissing.setAttribute('aria-pressed', String(state.missingOnly));
+      elBtnDockStowMissing.className = state.missingOnly
+        ? 'shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 bg-amber-500 text-slate-950 border-amber-600 shadow-sm'
+        : 'shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200';
+    }
+
+    if (elBtnDockBarQuickFilter) {
+      elBtnDockBarQuickFilter.setAttribute('aria-pressed', String(state.missingOnly));
+      elBtnDockBarQuickFilter.className = state.missingOnly
+        ? 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 bg-amber-500 text-slate-950 border-amber-600 shadow-sm'
+        : 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200';
+    }
+    if (elDockBarQuickFilterLabel) elDockBarQuickFilterLabel.textContent = 'Missing';
+    if (elDockBarQuickFilterCount) {
+      elDockBarQuickFilterCount.textContent = String(missingTotal);
+      elDockBarQuickFilterCount.className = 'px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-100 text-amber-900 leading-none';
+    }
+    return;
+  }
+
+  // Audit Current View Dock
+  const am = calculateAuditMetrics();
+  const progressPct = am.totalAisles > 0 ? Math.round((am.auditedAisles / am.totalAisles) * 100) : 0;
+  const uncheckedCount = Math.max(0, am.totalAisles - am.auditedAisles);
+  const overallTheme = getGradeTheme(am.overallGrade);
+
+  if (elDockBarAuditGrade) {
+    elDockBarAuditGrade.textContent = am.overallPct !== null ? `${am.overallGrade} ${am.overallPct}%` : '--';
+    elDockBarAuditGrade.className = `px-2 py-0.5 rounded-lg text-xs font-extrabold shrink-0 ${am.overallGrade === '--' ? 'bg-slate-200 text-slate-700' : overallTheme.pill}`;
+  }
+  if (elDockBarAuditProg) elDockBarAuditProg.textContent = `${am.auditedAisles}/${am.totalAisles}`;
+  if (elDockBarAuditIssues) {
+    if (am.issueAisles > 0) {
+      elDockBarAuditIssues.textContent = `${am.issueAisles} ${am.issueAisles === 1 ? 'issue' : 'issues'}`;
+      elDockBarAuditIssues.className = 'text-[11px] font-bold text-rose-600 truncate';
+    } else if (am.auditedAisles > 0) {
+      elDockBarAuditIssues.textContent = 'All clean';
+      elDockBarAuditIssues.className = 'text-[11px] font-bold text-emerald-700 truncate';
+    } else {
+      elDockBarAuditIssues.textContent = `${uncheckedCount} left`;
+      elDockBarAuditIssues.className = 'text-[11px] font-bold text-slate-500 truncate';
+    }
+  }
+
+  const cOverall = getCompactGradeCardClasses(am.overallGrade);
+  const cClean = getCompactGradeCardClasses(am.cleanGrade);
+  const cTidy = getCompactGradeCardClasses(am.tidyGrade);
+  const cZip = getCompactGradeCardClasses(am.zipGrade);
+
+  if (elDockAuditCardOverall) elDockAuditCardOverall.className = cOverall.card;
+  if (elDockAuditOverall) { elDockAuditOverall.className = cOverall.letter; elDockAuditOverall.textContent = am.overallGrade; }
+  if (elDockAuditOverallPct) { elDockAuditOverallPct.className = cOverall.sub; elDockAuditOverallPct.textContent = am.overallPct !== null ? `${am.overallPct}%` : '--%'; }
+
+  if (elDockAuditCardClean) elDockAuditCardClean.className = cClean.card;
+  if (elDockAuditClean) { elDockAuditClean.className = cClean.letter; elDockAuditClean.textContent = am.cleanGrade; }
+  if (elDockAuditCleanSub) { elDockAuditCleanSub.className = cClean.sub; elDockAuditCleanSub.textContent = am.cleanChecked > 0 ? `${am.cleanYes}/${am.cleanChecked}` : '0/0'; }
+
+  if (elDockAuditCardTidy) elDockAuditCardTidy.className = cTidy.card;
+  if (elDockAuditTidy) { elDockAuditTidy.className = cTidy.letter; elDockAuditTidy.textContent = am.tidyGrade; }
+  if (elDockAuditTidySub) { elDockAuditTidySub.className = cTidy.sub; elDockAuditTidySub.textContent = am.tidyChecked > 0 ? `${am.tidyCount}/${am.tidyChecked}` : '0/0'; }
+
+  if (elDockAuditCardZip) elDockAuditCardZip.className = cZip.card;
+  if (elDockAuditZip) { elDockAuditZip.className = cZip.letter; elDockAuditZip.textContent = am.zipGrade; }
+  if (elDockAuditZipPct) { elDockAuditZipPct.className = cZip.sub; elDockAuditZipPct.textContent = am.zipPct !== null ? `${am.zipPct}%` : '--%'; }
+
+  if (elDockAuditBar) elDockAuditBar.style.width = `${progressPct}%`;
+  if (elDockAuditDirty) elDockAuditDirty.textContent = String(am.cleanNo);
+  if (elDockAuditMessy) elDockAuditMessy.textContent = String(am.messyCount);
+  if (elDockAuditPartial) elDockAuditPartial.textContent = String(am.partialZipCount);
+  if (elDockAuditOpen) elDockAuditOpen.textContent = String(am.openZipCount);
+
+  if (elDockAuditClusters) {
+    elDockAuditClusters.innerHTML = pillOptions.map((opt) => {
+      const isActive = state.auditCluster === opt;
+      const cls = isActive
+        ? 'shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold transition active:scale-95 border bg-slate-900 text-white border-slate-900 shadow-sm'
+        : 'shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold transition active:scale-95 border bg-white text-slate-700 border-slate-200 hover:bg-slate-100';
+      return `<button type="button" data-dock-audit-cluster="${opt}" class="${cls}">${opt === 'ALL' ? 'All' : opt}</button>`;
+    }).join('');
+  }
+
+  if (elDockAuditUncheckedCount) elDockAuditUncheckedCount.textContent = String(uncheckedCount);
+  if (elBtnDockAuditUnchecked) {
+    elBtnDockAuditUnchecked.setAttribute('aria-pressed', String(state.auditUncheckedOnly));
+    elBtnDockAuditUnchecked.className = state.auditUncheckedOnly
+      ? 'inline-flex items-center gap-1 px-2 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 bg-slate-900 text-white border-slate-900 shadow-sm'
+      : 'inline-flex items-center gap-1 px-2 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200';
+  }
+
+  if (elDockAuditIssuesCount) elDockAuditIssuesCount.textContent = String(am.issueAisles);
+  if (elBtnDockAuditIssues) {
+    elBtnDockAuditIssues.setAttribute('aria-pressed', String(state.auditIssuesOnly));
+    elBtnDockAuditIssues.className = state.auditIssuesOnly
+      ? 'inline-flex items-center gap-1 px-2 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 bg-amber-500 text-slate-950 border-amber-600 shadow-sm'
+      : 'inline-flex items-center gap-1 px-2 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200';
+  }
+
+  if (elBtnDockBarQuickFilter) {
+    elBtnDockBarQuickFilter.setAttribute('aria-pressed', String(state.auditUncheckedOnly));
+    elBtnDockBarQuickFilter.className = state.auditUncheckedOnly
+      ? 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 bg-slate-900 text-white border-slate-900 shadow-sm'
+      : 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200';
+  }
+  if (elDockBarQuickFilterLabel) elDockBarQuickFilterLabel.textContent = 'Unchecked';
+  if (elDockBarQuickFilterCount) {
+    elDockBarQuickFilterCount.textContent = String(uncheckedCount);
+    elDockBarQuickFilterCount.className = 'px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-slate-200 text-slate-800 leading-none';
+  }
+}
+
+function toggleBottomDock() {
+  state.bottomDockOpen = !state.bottomDockOpen;
+  renderBottomDock();
+}
+
+if (elBtnDockToggle) elBtnDockToggle.addEventListener('click', toggleBottomDock);
+if (elBtnDockTogglePill) elBtnDockTogglePill.addEventListener('click', toggleBottomDock);
+
+if (elBtnDockBarQuickFilter) {
+  elBtnDockBarQuickFilter.addEventListener('click', () => {
+    if (state.activeTab === 'tab-stow') {
+      state.missingOnly = !state.missingOnly;
+      renderAll();
+    } else if (state.activeTab === 'tab-audit') {
+      state.auditUncheckedOnly = !state.auditUncheckedOnly;
+      if (state.auditUncheckedOnly) state.auditIssuesOnly = false;
+      renderAuditAll();
+    }
+  });
+}
+
+if (elDockStowClusters) {
+  elDockStowClusters.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-dock-stow-cluster]');
+    if (!btn) return;
+    state.activeCluster = btn.getAttribute('data-dock-stow-cluster');
+    renderAll();
+    if (elClustersContainer) elClustersContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+}
+
+if (elBtnDockStowMissing) {
+  elBtnDockStowMissing.addEventListener('click', () => {
+    state.missingOnly = !state.missingOnly;
+    renderAll();
+  });
+}
+
+if (elBtnDockStowExport) {
+  elBtnDockStowExport.addEventListener('click', () => {
+    state.bottomDockOpen = false;
+    renderBottomDock();
+    openStowExportModal();
+  });
+}
+
+if (elBtnDockScrollTopStow) {
+  elBtnDockScrollTopStow.addEventListener('click', () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+}
+
+if (elDockAuditClusters) {
+  elDockAuditClusters.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-dock-audit-cluster]');
+    if (!btn) return;
+    state.auditCluster = btn.getAttribute('data-dock-audit-cluster');
+    renderAuditAll();
+    if (elAuditClustersContainer) elAuditClustersContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+}
+
+if (elBtnDockAuditUnchecked) {
+  elBtnDockAuditUnchecked.addEventListener('click', () => {
+    state.auditUncheckedOnly = !state.auditUncheckedOnly;
+    if (state.auditUncheckedOnly) state.auditIssuesOnly = false;
+    renderAuditAll();
+  });
+}
+
+if (elBtnDockAuditIssues) {
+  elBtnDockAuditIssues.addEventListener('click', () => {
+    state.auditIssuesOnly = !state.auditIssuesOnly;
+    if (state.auditIssuesOnly) state.auditUncheckedOnly = false;
+    renderAuditAll();
+  });
+}
+
+if (elBtnDockAuditSave) {
+  elBtnDockAuditSave.addEventListener('click', () => {
+    state.bottomDockOpen = false;
+    renderBottomDock();
+    openAuditSaveModal();
+  });
+}
+
+if (elBtnDockAuditExport) {
+  elBtnDockAuditExport.addEventListener('click', () => {
+    state.bottomDockOpen = false;
+    renderBottomDock();
+    openAuditExportModal(buildExportPayloadFromCurrent());
+  });
+}
+
+if (elBtnDockScrollTopAudit) {
+  elBtnDockScrollTopAudit.addEventListener('click', () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
 }
 
 elBtnMenuToggle.addEventListener('click', openMenu);
@@ -608,6 +1073,17 @@ elBtnMenuClose.addEventListener('click', closeMenu);
 elHubMenuBackdrop.addEventListener('click', closeMenu);
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
+    if (elConfirmModal && !elConfirmModal.classList.contains('hidden')) {
+      closeConfirmModal();
+      return;
+    }
+    if (elHandoffModal && !elHandoffModal.classList.contains('hidden')) closeHandoffModal();
+    if (elAssocBulkModal && !elAssocBulkModal.classList.contains('hidden')) closeAssocBulkModal();
+    if (elSummaryModal && !elSummaryModal.classList.contains('hidden')) closeSummaryModal();
+    if (state.bottomDockOpen) {
+      state.bottomDockOpen = false;
+      renderBottomDock();
+    }
     closeMenu();
     closeWarnAlertModal();
   }
@@ -619,6 +1095,14 @@ document.querySelectorAll('.hub-tab-btn').forEach((btn) => {
     closeMenu();
   });
 });
+
+if (elQuickTabBar) {
+  elQuickTabBar.addEventListener('click', (e) => {
+    const btn = e.target.closest('.quick-tab-btn');
+    if (!btn) return;
+    switchHubTab(btn.getAttribute('data-hub-tab'));
+  });
+}
 
 function applyTheme(theme, persist = true) {
   const isDark = theme === 'dark';
@@ -646,6 +1130,7 @@ elBtnThemeToggle.addEventListener('click', () => {
 });
 
 function showToast(message, allowUndo = false) {
+  if (!allowUndo) pendingUndoCallback = null;
   if (toastTimeout) clearTimeout(toastTimeout);
   elToastMessage.textContent = message;
   elToastUndo.classList.toggle('hidden', !allowUndo);
@@ -654,8 +1139,109 @@ function showToast(message, allowUndo = false) {
   toastTimeout = setTimeout(() => {
     elToast.classList.add('hidden');
     elToast.classList.remove('flex');
-  }, 4000);
+    pendingUndoCallback = null;
+  }, 4500);
 }
+
+function registerUndo(message, callback) {
+  pendingUndoCallback = callback;
+  showToast(message, true);
+}
+
+elToastUndo.addEventListener('click', async () => {
+  const fn = pendingUndoCallback;
+  pendingUndoCallback = null;
+  if (toastTimeout) clearTimeout(toastTimeout);
+  elToast.classList.add('hidden');
+  elToast.classList.remove('flex');
+  if (typeof fn === 'function') {
+    await fn();
+  }
+});
+
+function closeConfirmModal() {
+  activeConfirmHandlers = null;
+  if (!elConfirmModal) return;
+  elConfirmModal.classList.add('hidden');
+  elConfirmModal.classList.remove('flex');
+  if (elConfirmModalInput) elConfirmModalInput.value = '';
+}
+
+function openConfirmModal({
+  title = 'Confirm Action',
+  message = '',
+  confirmLabel = 'Confirm',
+  confirmTone = 'danger',
+  secondaryLabel = '',
+  onConfirm = null,
+  onSecondary = null,
+  showInput = false,
+  inputLabel = 'Details (Optional)',
+  inputPlaceholder = '',
+  inputValue = '',
+} = {}) {
+  elConfirmModalTitle.textContent = title;
+  elConfirmModalMessage.textContent = message;
+  elBtnConfirmModalOk.textContent = confirmLabel;
+
+  const toneClasses = {
+    danger: 'px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 active:scale-95 shadow-sm transition',
+    emerald: 'px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 active:scale-95 shadow-sm transition',
+    primary: 'px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 active:scale-95 shadow-sm transition',
+  };
+  elBtnConfirmModalOk.className = toneClasses[confirmTone] || toneClasses.danger;
+
+  if (secondaryLabel && typeof onSecondary === 'function') {
+    elBtnConfirmModalSecondary.textContent = secondaryLabel;
+    elBtnConfirmModalSecondary.classList.remove('hidden');
+  } else {
+    elBtnConfirmModalSecondary.classList.add('hidden');
+  }
+
+  if (showInput) {
+    elConfirmModalInputLabel.textContent = inputLabel;
+    elConfirmModalInput.placeholder = inputPlaceholder;
+    elConfirmModalInput.value = inputValue;
+    elConfirmModalInputWrap.classList.remove('hidden');
+  } else {
+    elConfirmModalInputWrap.classList.add('hidden');
+    elConfirmModalInput.value = '';
+  }
+
+  activeConfirmHandlers = { onConfirm, onSecondary, showInput };
+  elConfirmModal.classList.remove('hidden');
+  elConfirmModal.classList.add('flex');
+  setTimeout(() => {
+    if (showInput) elConfirmModalInput.focus();
+    else elBtnConfirmModalOk.focus();
+  }, 30);
+}
+
+elBtnConfirmModalCancel.addEventListener('click', closeConfirmModal);
+elConfirmModal.addEventListener('click', (e) => {
+  if (e.target === elConfirmModal) closeConfirmModal();
+});
+elBtnConfirmModalOk.addEventListener('click', async () => {
+  const handlers = activeConfirmHandlers;
+  const inputVal = handlers && handlers.showInput ? elConfirmModalInput.value.trim() : '';
+  closeConfirmModal();
+  if (handlers && typeof handlers.onConfirm === 'function') {
+    await handlers.onConfirm(inputVal);
+  }
+});
+elBtnConfirmModalSecondary.addEventListener('click', async () => {
+  const handlers = activeConfirmHandlers;
+  closeConfirmModal();
+  if (handlers && typeof handlers.onSecondary === 'function') {
+    await handlers.onSecondary();
+  }
+});
+elConfirmModalInput.addEventListener('keydown', async (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    elBtnConfirmModalOk.click();
+  }
+});
 
 async function copyTextToClipboard(text) {
   if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
@@ -686,6 +1272,160 @@ function openSummaryModal(text) {
 function closeSummaryModal() {
   elSummaryModal.classList.add('hidden');
   elSummaryModal.classList.remove('flex');
+}
+
+function generateShiftHandoffReport() {
+  const dateStr = getShiftDateKey();
+  const timeStr = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  const sections = [`Safety Champion — End-of-Shift Handoff (${dateStr} @ ${timeStr})`];
+
+  if (elHandoffIncStow && elHandoffIncStow.checked) {
+    const m = calculateMetrics();
+    const pct = m.totalRequired > 0 ? Math.round((m.requiredCompliant / m.totalRequired) * 100) : 0;
+    const missingCartList = [];
+    const missingBinList = [];
+    CLUSTERS.forEach((cluster) => {
+      cluster.aisles.forEach((aisle) => {
+        const s = getAisleState(aisle.key);
+        if (cluster.required && !s.cart && !s.declined) missingCartList.push(aisle.label);
+        if (s.cart && !s.bin) missingBinList.push(aisle.label);
+      });
+    });
+    const stowLines = [
+      '',
+      `[Stow Carts & Jiffy Bins] ${m.requiredCompliant}/${m.totalRequired} (${pct}%) Ready | Extra P2B: ${m.extraP2bCarts}`,
+    ];
+    if (missingCartList.length) stowLines.push(`• Missing Carts (${missingCartList.length}): ${missingCartList.join(', ')}`);
+    if (missingBinList.length) stowLines.push(`• Missing Bins (${missingBinList.length}): ${missingBinList.join(', ')}`);
+    if (!missingCartList.length && !missingBinList.length) stowLines.push('• All active aisles stocked');
+    sections.push(stowLines.join('\n'));
+  }
+
+  if (elHandoffIncAudit && elHandoffIncAudit.checked) {
+    const am = calculateAuditMetrics();
+    const issueLabels = [];
+    CLUSTERS.forEach((cluster) => {
+      cluster.aisles.forEach((aisle) => {
+        const s = getAuditAisleState(aisle.key);
+        if (hasAuditAisleIssue(s)) {
+          const tags = [];
+          if (s.clean === 'no') tags.push('Dirty');
+          if (s.bagsTidy === 'messy') tags.push('Messy');
+          if (s.bagsZipped === 'partial') tags.push('Partial');
+          if (s.bagsZipped === 'open') tags.push('Open');
+          issueLabels.push(`${aisle.label} (${tags.join('/')})`);
+        }
+      });
+    });
+    const auditLines = [
+      '',
+      am.auditedAisles > 0
+        ? `[End-of-Stow Audit] Grade ${am.overallGrade} (${am.overallPct}%) • ${am.auditedAisles}/${am.totalAisles} aisles | Clean ${am.cleanGrade} | Tidiness ${am.tidyGrade} | Zipping ${am.zipGrade}`
+        : '[End-of-Stow Audit] Not started yet',
+    ];
+    if (issueLabels.length) {
+      auditLines.push(`• Attention (${issueLabels.length}): ${issueLabels.slice(0, 12).join(', ')}${issueLabels.length > 12 ? ` (+${issueLabels.length - 12} more)` : ''}`);
+    }
+    sections.push(auditLines.join('\n'));
+  }
+
+  if (elHandoffIncShoutouts && elHandoffIncShoutouts.checked) {
+    const logs = state.recognitions || [];
+    const soLines = ['', `[Safety Shoutouts] ${logs.length} recognized this shift`];
+    if (logs.length) {
+      logs.slice(0, 8).forEach((l) => {
+        soLines.push(`• ${formatSlackMention(l.associate)} (${l.zone}) — ${(l.behaviors || []).join(' & ')}`);
+      });
+      if (logs.length > 8) soLines.push(`• +${logs.length - 8} more recognitions`);
+    } else {
+      soLines.push('• None logged this shift');
+    }
+    sections.push(soLines.join('\n'));
+  }
+
+  if (elHandoffIncPpe && elHandoffIncPpe.checked) {
+    const activeOut = state.ppeCheckouts.filter((c) => c.status === 'out');
+    const followUps = state.ppeCheckouts.filter((c) => c.status === 'followup');
+    const returnedToday = state.ppeCheckouts.filter((c) => c.status === 'returned' && c.shiftDate === dateStr);
+    let washCount = 0;
+    ['cold', 'rain'].forEach((t) => PPE_SIZES.forEach((sz) => { washCount += getPpeCounts(t, sz).wash; }));
+    const ppeLines = [
+      '',
+      `[PPE Jackets] Returned: ${returnedToday.length} | Still Out: ${activeOut.length} | Open Follow-Ups: ${followUps.length} | Wash/Dmg: ${washCount}`,
+    ];
+    followUps.slice(0, 6).forEach((f) => {
+      ppeLines.push(`• Follow-Up: ${formatSlackMention(f.associate)} — ${f.type === 'cold' ? 'Cold' : 'Rain'} ${f.size}${f.tag ? ` (${f.tag})` : ''} from ${f.shiftDate}`);
+    });
+    if (followUps.length > 6) ppeLines.push(`• +${followUps.length - 6} more open follow-ups`);
+    sections.push(ppeLines.join('\n'));
+  }
+
+  if (elHandoffIncWarnings && elHandoffIncWarnings.checked) {
+    const nowMs = Date.now();
+    const activeWarnings = state.warnings.filter((w) => isWarningActive(w, nowMs));
+    const byAssoc = getActiveWarningsByAssociate(nowMs);
+    const escalations = [...byAssoc.values()].filter((g) => g.warnings.length >= WARNING_ESCALATION_THRESHOLD);
+    const warnLines = [
+      '',
+      `[Safety Warnings (14d)] ${activeWarnings.length} active | ${escalations.length} manager escalation(s)`,
+    ];
+    escalations.forEach((g) => {
+      const esc = getEscalationGroupStatus(g.warnings);
+      warnLines.push(`• ${g.label} (${g.warnings.length} active) — ${esc.isEscalated ? `Escalated${esc.escalatedTo ? ` to ${esc.escalatedTo}` : ''}` : 'Needs Manager Attention'}`);
+    });
+    sections.push(warnLines.join('\n'));
+  }
+
+  if (sections.length === 1) {
+    return 'Select at least one section above to build your Shift Handoff report.';
+  }
+  return sections.join('\n');
+}
+
+function updateHandoffPreview() {
+  if (!elHandoffTextarea) return;
+  elHandoffTextarea.value = generateShiftHandoffReport();
+}
+
+function openHandoffModal() {
+  updateHandoffPreview();
+  elHandoffModal.classList.remove('hidden');
+  elHandoffModal.classList.add('flex');
+}
+
+function closeHandoffModal() {
+  if (!elHandoffModal || elHandoffModal.classList.contains('hidden')) return;
+  elHandoffModal.classList.add('hidden');
+  elHandoffModal.classList.remove('flex');
+}
+
+if (elBtnOpenHandoff) elBtnOpenHandoff.addEventListener('click', openHandoffModal);
+if (elBtnDrawerHandoff) {
+  elBtnDrawerHandoff.addEventListener('click', () => {
+    closeMenu();
+    openHandoffModal();
+  });
+}
+if (elBtnCloseHandoffX) elBtnCloseHandoffX.addEventListener('click', closeHandoffModal);
+if (elBtnCloseHandoff) elBtnCloseHandoff.addEventListener('click', closeHandoffModal);
+if (elHandoffModal) {
+  elHandoffModal.addEventListener('click', (e) => {
+    if (e.target === elHandoffModal) closeHandoffModal();
+  });
+}
+[elHandoffIncStow, elHandoffIncAudit, elHandoffIncShoutouts, elHandoffIncPpe, elHandoffIncWarnings].forEach((cb) => {
+  if (cb) cb.addEventListener('change', updateHandoffPreview);
+});
+if (elBtnCopyHandoff) {
+  elBtnCopyHandoff.addEventListener('click', async () => {
+    const text = elHandoffTextarea.value;
+    if (await copyTextToClipboard(text)) showToast('Shift Handoff copied for Slack!', false);
+    else {
+      elHandoffTextarea.focus();
+      elHandoffTextarea.select();
+      showToast('Select All & Copy from the box', false);
+    }
+  });
 }
 
 // -----------------------------------------------------------------------
@@ -739,6 +1479,63 @@ function saveLocalState() {
   } catch (err) {}
 }
 
+function isRecognitionInCurrentShift(rec, nowMs = Date.now(), todayKey = getShiftDateKey()) {
+  if (!rec) return false;
+  if (rec.timestamp) {
+    const ts = new Date(rec.timestamp).getTime();
+    if (!Number.isNaN(ts)) {
+      const age = nowMs - ts;
+      return age <= SHIFT_ROLLOVER_MS && age >= -60 * 60 * 1000;
+    }
+  }
+  return rec.shiftDate === todayKey;
+}
+
+function loadLocalShoutouts() {
+  try {
+    const raw = localStorage.getItem(SHOUTOUTS_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        state.allRecognitions = [...parsed].sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''));
+        state.recognitions = state.allRecognitions.filter((d) => isRecognitionInCurrentShift(d));
+      }
+    }
+  } catch (err) {}
+}
+
+function saveLocalShoutouts() {
+  try {
+    localStorage.setItem(SHOUTOUTS_STORAGE_KEY, JSON.stringify(state.allRecognitions));
+  } catch (err) {}
+}
+
+function loadLocalPpe() {
+  try {
+    const raw = localStorage.getItem(PPE_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        if (parsed.inventory && parsed.inventory.cold && parsed.inventory.rain) {
+          state.ppeInventory = parsed.inventory;
+        }
+        if (Array.isArray(parsed.checkouts)) {
+          state.ppeCheckouts = [...parsed.checkouts].sort((a, b) => (b.checkedOutAt || '').localeCompare(a.checkedOutAt || ''));
+        }
+      }
+    }
+  } catch (err) {}
+}
+
+function saveLocalPpe() {
+  try {
+    localStorage.setItem(
+      PPE_STORAGE_KEY,
+      JSON.stringify({ inventory: state.ppeInventory, checkouts: state.ppeCheckouts })
+    );
+  } catch (err) {}
+}
+
 async function saveState(syncAislesToCloud = true) {
   saveLocalState();
   if (!syncAislesToCloud || !shiftDocRef) return;
@@ -756,6 +1553,7 @@ async function saveState(syncAislesToCloud = true) {
 }
 
 async function savePpeInventoryToCloud() {
+  saveLocalPpe();
   if (!ppeInvDocRef) return;
   pendingWrites++;
   setSyncStatus('saving', 'Saving PPE inventory...');
@@ -797,12 +1595,16 @@ function initFirebaseSync() {
       renderAll();
     }, () => setSyncStatus('error', 'Stow sync error'));
 
-    // 2. Recognitions Listener
+    // 2. Recognitions Listener (keeps full archive for 7d/All/Leaders + 18h shift window)
     onSnapshot(recognitionsColRef, (snapshot) => {
-      const todayKey = getShiftDateKey();
-      const allDocs = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-      state.recognitions = allDocs.filter((d) => d.shiftDate === todayKey).sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''));
+      const allDocs = snapshot.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''));
+      state.allRecognitions = allDocs;
+      state.recognitions = allDocs.filter((d) => isRecognitionInCurrentShift(d));
+      saveLocalShoutouts();
       renderShoutouts();
+      if (state.activeTab === 'tab-associates') renderAssociates();
     });
 
     // 3. PPE Inventory Listener
@@ -813,6 +1615,7 @@ function initFirebaseSync() {
           const data = snapshot.data();
           if (data.cold && data.rain) {
             state.ppeInventory = { cold: data.cold, rain: data.rain };
+            saveLocalPpe();
           }
         }
         renderPpeAll();
@@ -831,7 +1634,9 @@ function initFirebaseSync() {
         state.ppeCheckouts = snapshot.docs
           .map((d) => ({ id: d.id, ...d.data() }))
           .sort((a, b) => (b.checkedOutAt || '').localeCompare(a.checkedOutAt || ''));
+        saveLocalPpe();
         renderPpeAll();
+        if (state.activeTab === 'tab-associates') renderAssociates();
       },
       (err) => {
         console.error('PPE Checkouts sync error:', err);
@@ -867,6 +1672,7 @@ function initFirebaseSync() {
           .sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''));
         saveLocalWarnings();
         renderWarnings();
+        if (state.activeTab === 'tab-associates') renderAssociates();
       },
       (err) => {
         console.warn('Safety Warnings Firestore listener unavailable, using local storage:', err);
@@ -924,10 +1730,26 @@ function getPpeCounts(type, size) {
   return { total: slot.total, wash: slot.wash, out, avail };
 }
 
+function formatPpeTime(iso) {
+  if (!iso) return '';
+  try {
+    return new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  } catch (err) {
+    return '';
+  }
+}
+
+function writeOffPpeCheckoutInventory(inventory, type, size) {
+  if (!inventory || !inventory[type] || !inventory[type][size]) return false;
+  inventory[type][size].total = Math.max(0, (inventory[type][size].total || 0) - 1);
+  return true;
+}
+
 function checkRepeatOffender(nameInput) {
   const clean = nameInput.trim().toLowerCase();
   if (!clean) {
     elPpeRepeatWarning.classList.add('hidden');
+    elPpeRepeatWarning.innerHTML = '';
     return;
   }
   const aliases = new Set([clean]);
@@ -937,15 +1759,30 @@ function checkRepeatOffender(nameInput) {
     if (match.login) aliases.add(match.login.trim().toLowerCase());
     aliases.add(formatAssociateLabel(match).toLowerCase());
   }
+  const displayName = match ? formatAssociateLabel(match) : nameInput.trim();
   const openTasks = state.ppeCheckouts.filter(
     (c) => c.status === 'followup' && aliases.has((c.associate || '').trim().toLowerCase())
   );
+  const activeLoans = state.ppeCheckouts.filter(
+    (c) => c.status === 'out' && aliases.has((c.associate || '').trim().toLowerCase())
+  );
+
+  const lines = [];
   if (openTasks.length > 0) {
     const items = openTasks.map((t) => `${t.type === 'cold' ? 'Cold' : 'Rain'} (${t.size}) from ${t.shiftDate}`).join(', ');
-    elPpeRepeatWarning.textContent = `Heads up: ${match ? formatAssociateLabel(match) : nameInput.trim()} still has ${openTasks.length} unreturned jacket(s): ${items}`;
+    lines.push(`Heads up: ${displayName} still has ${openTasks.length} overdue follow-up jacket(s): ${items}`);
+  }
+  if (activeLoans.length > 0) {
+    const items = activeLoans.map((t) => `${t.type === 'cold' ? 'Cold' : 'Rain'} (${t.size})${t.tag ? ` ${t.tag}` : ''}`).join(', ');
+    lines.push(`Active checkout: ${displayName} already has ${activeLoans.length} jacket(s) checked out tonight: ${items}`);
+  }
+
+  if (lines.length > 0) {
+    elPpeRepeatWarning.innerHTML = lines.map((l) => `<p>${escapeHtml(l)}</p>`).join('');
     elPpeRepeatWarning.classList.remove('hidden');
   } else {
     elPpeRepeatWarning.classList.add('hidden');
+    elPpeRepeatWarning.innerHTML = '';
   }
 }
 
@@ -956,12 +1793,13 @@ function renderPpeAll() {
   const returnedToday = state.ppeCheckouts.filter((c) => c.status === 'returned' && c.shiftDate === todayKey);
 
   // Summary totals
-  let coldAvail = 0, coldTotal = 0, rainAvail = 0, rainTotal = 0;
+  let coldAvail = 0, coldTotal = 0, rainAvail = 0, rainTotal = 0, washTotal = 0;
   PPE_SIZES.forEach((sz) => {
     const c = getPpeCounts('cold', sz);
     const r = getPpeCounts('rain', sz);
     coldAvail += c.avail; coldTotal += c.total;
     rainAvail += r.avail; rainTotal += r.total;
+    washTotal += c.wash + r.wash;
   });
 
   elPpeStatColdAvail.textContent = coldAvail;
@@ -970,12 +1808,22 @@ function renderPpeAll() {
   elPpeStatRainTotal.textContent = `/ ${rainTotal}`;
   elPpeStatOut.textContent = activeOut.length;
   elPpeStatFollowups.textContent = followUps.length;
-  elTabBadgePpe.textContent = activeOut.length + followUps.length;
+  if (elPpeWashTotal) elPpeWashTotal.textContent = washTotal;
+  if (elBtnPpeClearWash) elBtnPpeClearWash.classList.toggle('hidden', washTotal === 0);
+
+  const badgeCount = activeOut.length + followUps.length;
+  elTabBadgePpe.textContent = badgeCount;
+  if (elQuickBadgePpe) elQuickBadgePpe.textContent = badgeCount;
 
   // Highlight tab badge in rose if there are open follow-ups
   elTabBadgePpe.className = followUps.length > 0
     ? 'px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-rose-500 text-white shrink-0'
     : 'px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-slate-200 text-slate-700 shrink-0';
+  if (elQuickBadgePpe) {
+    elQuickBadgePpe.className = followUps.length > 0
+      ? 'px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-rose-500 text-white leading-none'
+      : 'px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-slate-200 text-slate-700 leading-none';
+  }
 
   // Render Size Pills for selected jacket type
   elPpeSizePills.innerHTML = PPE_SIZES.map((sz) => {
@@ -1004,46 +1852,69 @@ function renderPpeAll() {
       <div class="p-3.5 space-y-2.5 bg-rose-50/30">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <span class="text-sm font-extrabold text-slate-900">${item.associate}</span>
-            <span class="ml-1.5 px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-100 text-rose-800">${typeLabel} &bull; ${item.size}${item.tag ? ` &bull; ${item.tag}` : ''}</span>
-            <p class="text-[11px] text-slate-500 font-medium mt-0.5">Issued: ${item.shiftDate}</p>
+            <span class="text-sm font-extrabold text-slate-900">${escapeHtml(item.associate)}</span>
+            <span class="ml-1.5 px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-100 text-rose-800">${escapeHtml(typeLabel)} &bull; ${escapeHtml(item.size)}${item.tag ? ` &bull; ${escapeHtml(item.tag)}` : ''}</span>
+            <p class="text-[11px] text-slate-500 font-medium mt-0.5">Issued: ${escapeHtml(item.shiftDate)}${item.checkedOutAt ? ` @ ${escapeHtml(formatPpeTime(item.checkedOutAt))}` : ''}</p>
           </div>
-          <select data-followup-stage="${item.id}" class="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-white text-xs font-bold text-slate-800">
+          <select data-followup-stage="${escapeHtml(item.id)}" class="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-white text-xs font-bold text-slate-800">
             <option value="Pending" ${stage === 'Pending' ? 'selected' : ''}>Pending</option>
             <option value="Reminded" ${stage === 'Reminded' ? 'selected' : ''}>Reminded</option>
             <option value="Escalated to AM/WHS" ${stage === 'Escalated to AM/WHS' ? 'selected' : ''}>Escalated to AM/WHS</option>
           </select>
         </div>
         <div class="flex flex-wrap items-center gap-1.5">
-          <button type="button" data-ppe-return-good="${item.id}" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-600 text-white hover:bg-emerald-700 active:scale-95 transition">Returned (Good)</button>
-          <button type="button" data-ppe-return-wash="${item.id}" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-amber-500 text-white hover:bg-amber-600 active:scale-95 transition">Returned (Wash/Dmg)</button>
-          <button type="button" data-ppe-writeoff="${item.id}" class="ml-auto px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-200 text-slate-700 hover:bg-slate-300 active:scale-95 transition">Write Off</button>
+          <button type="button" data-ppe-return-good="${escapeHtml(item.id)}" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-600 text-white hover:bg-emerald-700 active:scale-95 transition">Returned (Good)</button>
+          <button type="button" data-ppe-return-wash="${escapeHtml(item.id)}" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-amber-500 text-white hover:bg-amber-600 active:scale-95 transition">Returned (Wash/Dmg)</button>
+          <button type="button" data-ppe-writeoff="${escapeHtml(item.id)}" class="ml-auto px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-200 text-slate-700 hover:bg-slate-300 active:scale-95 transition">Write Off</button>
         </div>
       </div>
     `;
   }).join('');
 
-  // Render Active Shift Checkouts
+  // Render Active Shift Checkouts (with live search)
+  const searchQuery = elPpeActiveSearch ? elPpeActiveSearch.value.trim().toLowerCase() : '';
+  if (elBtnClearPpeSearch) elBtnClearPpeSearch.classList.toggle('hidden', !searchQuery);
+
+  const filteredOut = searchQuery
+    ? activeOut.filter((item) => {
+        const typeTxt = item.type === 'cold' ? 'cold' : 'rain';
+        return (
+          (item.associate || '').toLowerCase().includes(searchQuery) ||
+          (item.tag || '').toLowerCase().includes(searchQuery) ||
+          (item.size || '').toLowerCase().includes(searchQuery) ||
+          typeTxt.includes(searchQuery)
+        );
+      })
+    : activeOut;
+
   elPpeActiveCount.textContent = activeOut.length;
   elPpeReturnedCount.textContent = returnedToday.length;
-  elPpeActiveEmpty.classList.toggle('hidden', activeOut.length > 0);
-  elPpeActiveList.innerHTML = activeOut.map((item) => {
+  elPpeActiveEmpty.classList.toggle('hidden', filteredOut.length > 0);
+  if (elPpeActiveEmptyText) {
+    elPpeActiveEmptyText.textContent = activeOut.length > 0 && searchQuery
+      ? `No active checkouts match "${elPpeActiveSearch.value.trim()}".`
+      : 'No jackets currently checked out this shift.';
+  }
+
+  elPpeActiveList.innerHTML = filteredOut.map((item) => {
     const typeBadge = item.type === 'cold'
       ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-sky-100 text-sky-800">Cold</span>'
       : '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-100 text-indigo-800">Rain</span>';
+    const timeLabel = formatPpeTime(item.checkedOutAt);
     return `
       <div class="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
         <div>
           <div class="flex items-center gap-1.5 flex-wrap">
-            <span class="text-sm font-extrabold text-slate-900">${item.associate}</span>
+            <span class="text-sm font-extrabold text-slate-900">${escapeHtml(item.associate)}</span>
             ${typeBadge}
-            <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-700">Size ${item.size}</span>
-            ${item.tag ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-900">${item.tag}</span>` : ''}
+            <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-700">Size ${escapeHtml(item.size)}</span>
+            ${item.tag ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-900">${escapeHtml(item.tag)}</span>` : ''}
+            ${timeLabel ? `<span class="text-[10px] font-semibold text-slate-400">Out ${escapeHtml(timeLabel)}</span>` : ''}
           </div>
         </div>
         <div class="flex items-center gap-2 shrink-0">
-          <button type="button" data-ppe-return-good="${item.id}" class="flex-1 sm:flex-none px-3 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 active:scale-95 transition">Return (Good)</button>
-          <button type="button" data-ppe-return-wash="${item.id}" class="flex-1 sm:flex-none px-3 py-2 rounded-xl text-xs font-bold bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100 active:scale-95 transition">Wash/Dmg</button>
+          <button type="button" data-ppe-return-good="${escapeHtml(item.id)}" class="flex-1 sm:flex-none px-3 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 active:scale-95 transition">Return (Good)</button>
+          <button type="button" data-ppe-return-wash="${escapeHtml(item.id)}" class="flex-1 sm:flex-none px-3 py-2 rounded-xl text-xs font-bold bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100 active:scale-95 transition">Wash/Dmg</button>
         </div>
       </div>
     `;
@@ -1053,7 +1924,7 @@ function renderPpeAll() {
   elPpeInvGrid.innerHTML = ['cold', 'rain'].map((type) => {
     const title = type === 'cold' ? 'Cold Weather Jackets' : 'Rain Jackets';
     const rows = PPE_SIZES.map((sz) => {
-      const { total, wash, out, avail } = getPpeCounts(type, sz);
+      const { total, wash, avail } = getPpeCounts(type, sz);
       return `
         <div class="flex items-center justify-between gap-2 py-2 border-b border-slate-100 last:border-b-0 text-xs">
           <div class="font-extrabold text-slate-800 w-10">${sz}</div>
@@ -1077,10 +1948,19 @@ function renderPpeAll() {
   }).join('');
 
   checkRepeatOffender(elPpeAssociate.value);
+  updateGlobalAlertIndicators();
 }
 
 // PPE Event Handlers
 elPpeAssociate.addEventListener('input', (e) => checkRepeatOffender(e.target.value));
+if (elPpeActiveSearch) elPpeActiveSearch.addEventListener('input', renderPpeAll);
+if (elBtnClearPpeSearch) {
+  elBtnClearPpeSearch.addEventListener('click', () => {
+    elPpeActiveSearch.value = '';
+    renderPpeAll();
+    elPpeActiveSearch.focus();
+  });
+}
 
 document.querySelectorAll('.ppe-type-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
@@ -1103,21 +1983,13 @@ elPpeSizePills.addEventListener('click', (e) => {
   renderPpeAll();
 });
 
-elBtnPpeCheckout.addEventListener('click', async () => {
-  const rawAssociate = elPpeAssociate.value.trim();
-  const tag = elPpeTag.value.trim();
-  if (!rawAssociate) {
-    showToast('Enter an associate login or name', false);
-    elPpeAssociate.focus();
-    return;
-  }
-
+async function performPpeCheckout(rawAssociate, tag, type, size) {
   const { label: associate, added } = await ensureAssociateInDirectory(rawAssociate);
 
   const entry = {
     associate,
-    type: state.selectedPpeType,
-    size: state.selectedPpeSize,
+    type,
+    size,
     tag,
     shiftDate: getShiftDateKey(),
     status: 'out',
@@ -1142,9 +2014,38 @@ elBtnPpeCheckout.addEventListener('click', async () => {
     }
   } else {
     state.ppeCheckouts.unshift({ id: String(Date.now()), ...entry });
+    saveLocalPpe();
     renderPpeAll();
     showToast(`Issued ${entry.type === 'cold' ? 'Cold' : 'Rain'} (${entry.size}) to ${associate}${addedNote}`, false);
   }
+}
+
+elBtnPpeCheckout.addEventListener('click', async () => {
+  const rawAssociate = elPpeAssociate.value.trim();
+  const tag = elPpeTag.value.trim();
+  if (!rawAssociate) {
+    showToast('Enter an associate login or name', false);
+    elPpeAssociate.focus();
+    return;
+  }
+
+  const type = state.selectedPpeType;
+  const size = state.selectedPpeSize;
+  const { avail } = getPpeCounts(type, size);
+  const label = `${type === 'cold' ? 'Cold Weather' : 'Rain'} (${size})`;
+
+  if (avail <= 0) {
+    openConfirmModal({
+      title: '0 Jackets Showing Available',
+      message: `${label} currently shows 0 left in available stock. Log this checkout to ${rawAssociate} anyway?`,
+      confirmLabel: 'Issue Anyway',
+      confirmTone: 'primary',
+      onConfirm: () => performPpeCheckout(rawAssociate, tag, type, size),
+    });
+    return;
+  }
+
+  await performPpeCheckout(rawAssociate, tag, type, size);
 });
 
 async function handlePpeReturn(id, condition) {
@@ -1170,7 +2071,10 @@ async function handlePpeReturn(id, condition) {
   } else {
     item.status = 'returned';
     item.returnCondition = condition;
+    item.returnedAt = new Date().toISOString();
+    saveLocalPpe();
     renderPpeAll();
+    showToast(condition === 'wash' ? 'Returned & flagged for Wash/Damage' : 'Jacket returned (Good)', false);
   }
 }
 
@@ -1185,10 +2089,47 @@ document.getElementById('tab-ppe').addEventListener('click', async (e) => {
   const btnWriteOff = e.target.closest('[data-ppe-writeoff]');
   if (btnWriteOff) {
     const id = btnWriteOff.getAttribute('data-ppe-writeoff');
-    if (db && ppeCheckoutsColRef) {
-      await updateDoc(doc(db, 'ppeCheckouts', id), { status: 'written_off', returnedAt: new Date().toISOString() });
-      showToast('Marked as written off', false);
-    }
+    const item = state.ppeCheckouts.find((c) => c.id === id);
+    if (!item) return;
+    const prevStatus = item.status;
+    const prevReturnedAt = item.returnedAt || null;
+    const typeLabel = item.type === 'cold' ? 'Cold Weather' : 'Rain';
+    openConfirmModal({
+      title: 'Write Off Unreturned Jacket?',
+      message: `Write off ${item.associate}'s ${typeLabel} (${item.size}) jacket and permanently decrement Total stock by 1? You can undo right after.`,
+      confirmLabel: 'Write Off (-1 Stock)',
+      confirmTone: 'danger',
+      onConfirm: async () => {
+        const decremented = writeOffPpeCheckoutInventory(state.ppeInventory, item.type, item.size);
+        item.status = 'written_off';
+        item.returnedAt = new Date().toISOString();
+        saveLocalPpe();
+        if (decremented) await savePpeInventoryToCloud();
+        if (db && ppeCheckoutsColRef) {
+          try {
+            await updateDoc(doc(db, 'ppeCheckouts', id), { status: 'written_off', returnedAt: item.returnedAt });
+          } catch (err) {
+            showToast('Could not write off checkout in Firestore', false);
+            return;
+          }
+        }
+        renderPpeAll();
+        registerUndo(`Wrote off ${typeLabel} (${item.size}) & reduced stock by 1`, async () => {
+          if (decremented && state.ppeInventory[item.type] && state.ppeInventory[item.type][item.size]) {
+            state.ppeInventory[item.type][item.size].total += 1;
+            await savePpeInventoryToCloud();
+          }
+          item.status = prevStatus;
+          item.returnedAt = prevReturnedAt;
+          saveLocalPpe();
+          if (db && ppeCheckoutsColRef) {
+            await updateDoc(doc(db, 'ppeCheckouts', id), { status: prevStatus, returnedAt: prevReturnedAt });
+          }
+          renderPpeAll();
+          showToast('Write-off undone', false);
+        });
+      },
+    });
     return;
   }
 
@@ -1203,35 +2144,105 @@ document.getElementById('tab-ppe').addEventListener('click', async (e) => {
   }
 });
 
+if (elBtnPpeClearWash) {
+  elBtnPpeClearWash.addEventListener('click', () => {
+    let washTotal = 0;
+    const prevWash = { cold: {}, rain: {} };
+    ['cold', 'rain'].forEach((t) => {
+      PPE_SIZES.forEach((sz) => {
+        const w = (state.ppeInventory[t] && state.ppeInventory[t][sz] && state.ppeInventory[t][sz].wash) || 0;
+        prevWash[t][sz] = w;
+        washTotal += w;
+      });
+    });
+    if (washTotal === 0) {
+      showToast('No jackets flagged for laundry', false);
+      return;
+    }
+
+    openConfirmModal({
+      title: 'Mark All Laundry Clean?',
+      message: `Clear wash flags on all ${washTotal} jacket(s) so they return to available stock?`,
+      confirmLabel: 'Mark All Clean',
+      confirmTone: 'emerald',
+      onConfirm: async () => {
+        ['cold', 'rain'].forEach((t) => {
+          PPE_SIZES.forEach((sz) => {
+            if (state.ppeInventory[t] && state.ppeInventory[t][sz]) {
+              state.ppeInventory[t][sz].wash = 0;
+            }
+          });
+        });
+        renderPpeAll();
+        await savePpeInventoryToCloud();
+        registerUndo(`Returned ${washTotal} washed jacket(s) to available stock`, async () => {
+          ['cold', 'rain'].forEach((t) => {
+            PPE_SIZES.forEach((sz) => {
+              if (state.ppeInventory[t] && state.ppeInventory[t][sz]) {
+                state.ppeInventory[t][sz].wash = prevWash[t][sz] || 0;
+              }
+            });
+          });
+          renderPpeAll();
+          await savePpeInventoryToCloud();
+          showToast('Wash flags restored', false);
+        });
+      },
+    });
+  });
+}
+
 // Follow-up stage dropdown change
 elPpeFollowupList.addEventListener('change', async (e) => {
   const sel = e.target.closest('[data-followup-stage]');
   if (!sel) return;
   const id = sel.getAttribute('data-followup-stage');
+  const item = state.ppeCheckouts.find((c) => c.id === id);
+  if (item) item.followUpStage = sel.value;
+  saveLocalPpe();
   if (db && ppeCheckoutsColRef) {
     await updateDoc(doc(db, 'ppeCheckouts', id), { followUpStage: sel.value });
-    showToast(`Follow-up updated to ${sel.value}`, false);
   }
+  showToast(`Follow-up updated to ${sel.value}`, false);
 });
 
 // End Shift & Flag Unreturned
-elBtnPpeEndShift.addEventListener('click', async () => {
+elBtnPpeEndShift.addEventListener('click', () => {
   const activeOut = state.ppeCheckouts.filter((c) => c.status === 'out');
   if (activeOut.length === 0) {
     showToast('All jackets are already returned!', false);
     return;
   }
-  if (!confirm(`Move ${activeOut.length} unreturned jacket(s) to Open Follow-Up Tasks?`)) return;
-
-  for (const item of activeOut) {
-    if (db && ppeCheckoutsColRef) {
-      await updateDoc(doc(db, 'ppeCheckouts', item.id), { status: 'followup', followUpStage: 'Pending' });
-    } else {
-      item.status = 'followup';
-    }
-  }
-  renderPpeAll();
-  showToast(`Flagged ${activeOut.length} unreturned jacket(s) for follow-up`, false);
+  const flaggedIds = activeOut.map((c) => c.id);
+  openConfirmModal({
+    title: 'End Shift & Flag Unreturned?',
+    message: `Move ${activeOut.length} unreturned jacket(s) from this shift into Open Follow-Up Tasks?`,
+    confirmLabel: `Flag ${activeOut.length} Jacket${activeOut.length === 1 ? '' : 's'}`,
+    confirmTone: 'danger',
+    onConfirm: async () => {
+      for (const item of activeOut) {
+        item.status = 'followup';
+        item.followUpStage = 'Pending';
+        if (db && ppeCheckoutsColRef) {
+          await updateDoc(doc(db, 'ppeCheckouts', item.id), { status: 'followup', followUpStage: 'Pending' });
+        }
+      }
+      saveLocalPpe();
+      renderPpeAll();
+      registerUndo(`Flagged ${activeOut.length} unreturned jacket(s) for follow-up`, async () => {
+        for (const fid of flaggedIds) {
+          const item = state.ppeCheckouts.find((c) => c.id === fid);
+          if (item) item.status = 'out';
+          if (db && ppeCheckoutsColRef) {
+            await updateDoc(doc(db, 'ppeCheckouts', fid), { status: 'out' });
+          }
+        }
+        saveLocalPpe();
+        renderPpeAll();
+        showToast('Moved jackets back to active checkouts', false);
+      });
+    },
+  });
 });
 
 // Copy PPE Summary
@@ -1261,7 +2272,7 @@ elBtnPpeCopy.addEventListener('click', async () => {
   if (followUps.length > 0) {
     lines.push('\nOpen Follow-Up Tasks:');
     followUps.forEach((f) => {
-      lines.push(`• @${f.associate} — ${f.type === 'cold' ? 'Cold' : 'Rain'} (${f.size})${f.tag ? ` [${f.tag}]` : ''} from ${f.shiftDate} [${f.followUpStage || 'Pending'}]`);
+      lines.push(`• ${formatSlackMention(f.associate)} — ${f.type === 'cold' ? 'Cold' : 'Rain'} (${f.size})${f.tag ? ` [${f.tag}]` : ''} from ${f.shiftDate} [${f.followUpStage || 'Pending'}]`);
     });
   }
 
@@ -1280,31 +2291,151 @@ elBtnToggleInv.addEventListener('click', () => {
 // -----------------------------------------------------------------------
 // 7. TAB 2: SHOUTOUTS LOGIC & RENDERING
 // -----------------------------------------------------------------------
-function renderShoutouts() {
-  const logs = state.recognitions;
-  elSoTotalCount.textContent = logs.length;
-  elTabBadgeShoutouts.textContent = logs.length;
+function getFilteredShoutoutLogs(nowMs = Date.now()) {
+  const weekMs = 7 * 24 * 60 * 60 * 1000;
+  let base;
+  if (state.shoutoutFilter === 'shift') {
+    base = state.recognitions;
+  } else if (state.shoutoutFilter === 'week') {
+    base = (state.allRecognitions.length ? state.allRecognitions : state.recognitions).filter((d) => {
+      if (!d.timestamp) return true;
+      const ts = new Date(d.timestamp).getTime();
+      return !Number.isNaN(ts) && (nowMs - ts) <= weekMs;
+    });
+  } else {
+    base = state.allRecognitions.length ? state.allRecognitions : state.recognitions;
+  }
 
-  if (logs.length === 0) {
+  const query = elSoSearch ? elSoSearch.value.trim().toLowerCase() : '';
+  if (elBtnClearSoSearch) elBtnClearSoSearch.classList.toggle('hidden', !query);
+  if (!query) return base;
+
+  return base.filter((l) => {
+    const behaviorsTxt = (l.behaviors || []).join(' ').toLowerCase();
+    return (
+      (l.associate || '').toLowerCase().includes(query) ||
+      (l.zone || '').toLowerCase().includes(query) ||
+      (l.phase || '').toLowerCase().includes(query) ||
+      (l.note || '').toLowerCase().includes(query) ||
+      behaviorsTxt.includes(query)
+    );
+  });
+}
+
+function buildShoutoutLeaderboard(logs) {
+  const map = new Map();
+  logs.forEach((l) => {
+    const label = getAssociateCanonicalInfo(l.associate).label || l.associate || 'Unknown';
+    const key = label.toLowerCase();
+    if (!map.has(key)) {
+      map.set(key, { label, count: 0, behaviorCounts: {} });
+    }
+    const row = map.get(key);
+    row.count += 1;
+    (l.behaviors || []).forEach((b) => {
+      row.behaviorCounts[b] = (row.behaviorCounts[b] || 0) + 1;
+    });
+  });
+  return [...map.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+}
+
+function renderShoutouts() {
+  const shiftCount = state.recognitions.length;
+  elTabBadgeShoutouts.textContent = shiftCount;
+  if (elQuickBadgeShoutouts) elQuickBadgeShoutouts.textContent = shiftCount;
+
+  document.querySelectorAll('.so-filter-btn').forEach((btn) => {
+    const isSel = btn.getAttribute('data-so-filter') === state.shoutoutFilter;
+    btn.className = isSel
+      ? 'so-filter-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-900 text-white shadow-sm transition'
+      : 'so-filter-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-white/70 transition';
+  });
+
+  const logs = getFilteredShoutoutLogs();
+  const isLeaderboard = state.shoutoutFilter === 'leaderboard';
+  const leaders = isLeaderboard ? buildShoutoutLeaderboard(logs) : [];
+
+  if (elSoLogTitle && elSoCountLabel) {
+    if (state.shoutoutFilter === 'shift') {
+      elSoLogTitle.textContent = "Tonight's Recognitions";
+      elSoCountLabel.textContent = 'logged this shift';
+    } else if (state.shoutoutFilter === 'week') {
+      elSoLogTitle.textContent = 'Past 7 Days Recognitions';
+      elSoCountLabel.textContent = 'logged in last 7 days';
+    } else if (state.shoutoutFilter === 'all') {
+      elSoLogTitle.textContent = 'All Safety Recognitions';
+      elSoCountLabel.textContent = 'total logged';
+    } else {
+      elSoLogTitle.textContent = 'Recognition Leaderboard';
+      elSoCountLabel.textContent = 'associates recognized';
+    }
+  }
+
+  elSoTotalCount.textContent = isLeaderboard ? leaders.length : logs.length;
+
+  const query = elSoSearch ? elSoSearch.value.trim() : '';
+  if ((isLeaderboard ? leaders.length : logs.length) === 0) {
     elSoLogList.innerHTML = '';
     elSoEmptyState.classList.remove('hidden');
+    if (elSoEmptyTitle && elSoEmptySub) {
+      if (query) {
+        elSoEmptyTitle.textContent = 'No matching recognitions found.';
+        elSoEmptySub.textContent = `No shoutouts match "${query}".`;
+      } else if (state.shoutoutFilter === 'shift') {
+        elSoEmptyTitle.textContent = 'No recognitions logged yet tonight.';
+        elSoEmptySub.textContent = 'Catch someone locking Go-Cart brakes or keeping the dock clean and log it above.';
+      } else {
+        elSoEmptyTitle.textContent = 'No saved recognitions in this view yet.';
+        elSoEmptySub.textContent = 'Recognitions you save will appear here automatically.';
+      }
+    }
     return;
   }
 
   elSoEmptyState.classList.add('hidden');
+
+  if (isLeaderboard) {
+    elSoLogList.innerHTML = leaders.map((leader, idx) => {
+      const rankBadge = idx === 0
+        ? 'bg-amber-400 text-slate-950'
+        : (idx === 1 ? 'bg-slate-300 text-slate-900' : (idx === 2 ? 'bg-amber-700/80 text-white' : 'bg-slate-100 text-slate-700'));
+      const topTags = Object.entries(leader.behaviorCounts)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 4)
+        .map(([k, v]) => `<span class="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">${escapeHtml(k)} &times;${v}</span>`)
+        .join(' ');
+      return `
+        <div class="px-4 py-3 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <span class="w-7 h-7 rounded-lg ${rankBadge} font-extrabold text-xs flex items-center justify-center shrink-0">#${idx + 1}</span>
+            <div class="min-w-0 space-y-1">
+              <p class="text-sm font-extrabold text-slate-900 truncate">${escapeHtml(leader.label)}</p>
+              <div class="flex flex-wrap gap-1">${topTags}</div>
+            </div>
+          </div>
+          <span class="px-2.5 py-1 rounded-xl text-xs font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200 shrink-0">${leader.count} ${leader.count === 1 ? 'shoutout' : 'shoutouts'}</span>
+        </div>
+      `;
+    }).join('');
+    return;
+  }
+
   elSoLogList.innerHTML = logs.map((log) => {
-    const behaviorBadges = (log.behaviors || []).map((b) => `<span class="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">${b}</span>`).join(' ');
+    const behaviorBadges = (log.behaviors || [])
+      .map((b) => `<span class="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">${escapeHtml(b)}</span>`)
+      .join(' ');
+    const whenTxt = log.timestamp ? formatWarningDate(log.timestamp) : (log.shiftDate || '');
     return `
       <div class="px-4 py-3 flex items-start justify-between gap-3">
         <div class="min-w-0 space-y-1">
           <div class="flex items-center gap-2 flex-wrap">
-            <span class="text-sm font-extrabold text-slate-900">${log.associate}</span>
-            <span class="text-[11px] font-semibold text-slate-500">${log.zone} &bull; ${log.phase}</span>
+            <span class="text-sm font-extrabold text-slate-900">${escapeHtml(log.associate)}</span>
+            <span class="text-[11px] font-semibold text-slate-500">${escapeHtml(log.zone)} &bull; ${escapeHtml(log.phase)}${whenTxt ? ` &bull; ${escapeHtml(whenTxt)}` : ''}</span>
           </div>
           <div class="flex flex-wrap gap-1">${behaviorBadges}</div>
-          ${log.note ? `<p class="text-xs text-slate-600 italic">"${log.note}"</p>` : ''}
+          ${log.note ? `<p class="text-xs text-slate-600 italic">"${escapeHtml(log.note)}"</p>` : ''}
         </div>
-        <button type="button" data-delete-so="${log.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 active:scale-95 transition shrink-0">
+        <button type="button" data-delete-so="${escapeHtml(log.id)}" aria-label="Remove shoutout" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 active:scale-95 transition shrink-0">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
         </button>
       </div>
@@ -1321,21 +2452,60 @@ elSoBehaviorChips.addEventListener('click', (e) => {
     : 'so-chip min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 active:scale-95 transition';
 });
 
+if (elSoZonePills) {
+  elSoZonePills.addEventListener('click', (e) => {
+    const btn = e.target.closest('.so-zone-btn');
+    if (!btn) return;
+    state.selectedSoZone = btn.getAttribute('data-so-zone') || 'Dock Area';
+    elSoZonePills.querySelectorAll('.so-zone-btn').forEach((b) => {
+      const isSel = b.getAttribute('data-so-zone') === state.selectedSoZone;
+      b.className = isSel
+        ? 'so-zone-btn px-3 py-1.5 rounded-xl text-xs font-bold border transition active:scale-95 bg-slate-900 text-white border-slate-900 shadow-sm'
+        : 'so-zone-btn px-3 py-1.5 rounded-xl text-xs font-bold border transition active:scale-95 bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100';
+    });
+  });
+}
+
+document.querySelectorAll('.so-filter-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    state.shoutoutFilter = btn.getAttribute('data-so-filter') || 'shift';
+    renderShoutouts();
+  });
+});
+
+if (elSoSearch) elSoSearch.addEventListener('input', renderShoutouts);
+if (elBtnClearSoSearch) {
+  elBtnClearSoSearch.addEventListener('click', () => {
+    elSoSearch.value = '';
+    renderShoutouts();
+    elSoSearch.focus();
+  });
+}
+
 elBtnSaveShoutout.addEventListener('click', async () => {
   const rawAssociate = elSoAssociate.value.trim();
   const behaviors = Array.from(elSoBehaviorChips.querySelectorAll('.so-chip.selected')).map((c) => c.getAttribute('data-behavior'));
+  const customBehavior = elSoCustomBehavior ? elSoCustomBehavior.value.trim() : '';
+  if (customBehavior && !behaviors.includes(customBehavior)) behaviors.push(customBehavior);
+
   if (!rawAssociate) { showToast('Enter an associate login or name first', false); return elSoAssociate.focus(); }
-  if (behaviors.length === 0) return showToast('Tap at least one safe behavior', false);
+  if (behaviors.length === 0) return showToast('Tap a safe behavior or enter a custom behavior', false);
 
   const { label: associate, added } = await ensureAssociateInDirectory(rawAssociate);
 
   const entry = {
-    associate, behaviors, zone: elSoZone.value, phase: elSoPhase.value,
-    note: elSoNote.value.trim(), shiftDate: getShiftDateKey(), timestamp: new Date().toISOString(),
+    associate,
+    behaviors,
+    zone: state.selectedSoZone || 'Dock Area',
+    phase: elSoPhase.value,
+    note: elSoNote.value.trim(),
+    shiftDate: getShiftDateKey(),
+    timestamp: new Date().toISOString(),
   };
 
   elSoAssociate.value = '';
   elSoNote.value = '';
+  if (elSoCustomBehavior) elSoCustomBehavior.value = '';
   elSoAssociateDropdown.classList.add('hidden');
   elSoBehaviorChips.querySelectorAll('.so-chip.selected').forEach((chip) => {
     chip.className = 'so-chip min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 active:scale-95 transition';
@@ -1348,7 +2518,10 @@ elBtnSaveShoutout.addEventListener('click', async () => {
       showToast(`Saved shoutout for ${associate}${addedNote}`, false);
     } catch (err) { showToast('Error saving recognition to cloud', false); }
   } else {
-    state.recognitions.unshift({ id: String(Date.now()), ...entry });
+    const localRec = { id: `local-so-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, ...entry };
+    state.allRecognitions.unshift(localRec);
+    state.recognitions = state.allRecognitions.filter((d) => isRecognitionInCurrentShift(d));
+    saveLocalShoutouts();
     renderShoutouts();
     showToast(`Saved shoutout for ${associate}${addedNote}`, false);
   }
@@ -1358,28 +2531,60 @@ elSoLogList.addEventListener('click', async (e) => {
   const btn = e.target.closest('[data-delete-so]');
   if (!btn) return;
   const id = btn.getAttribute('data-delete-so');
-  if (db && recognitionsColRef) {
-    await deleteDoc(doc(db, 'recognitions', id));
-    showToast('Recognition removed', false);
-  } else {
-    state.recognitions = state.recognitions.filter((r) => r.id !== id);
-    renderShoutouts();
+  const existing = state.allRecognitions.find((r) => r.id === id) || state.recognitions.find((r) => r.id === id);
+  if (!existing) return;
+  const backup = JSON.parse(JSON.stringify(existing));
+
+  state.allRecognitions = state.allRecognitions.filter((r) => r.id !== id);
+  state.recognitions = state.recognitions.filter((r) => r.id !== id);
+  saveLocalShoutouts();
+  renderShoutouts();
+
+  if (db && recognitionsColRef && !String(id).startsWith('local-so-')) {
+    try {
+      await deleteDoc(doc(db, 'recognitions', id));
+    } catch (err) {
+      showToast('Could not remove recognition from cloud', false);
+    }
   }
+
+  registerUndo(`Removed shoutout for ${backup.associate}`, async () => {
+    const { id: _oldId, ...fields } = backup;
+    if (recognitionsColRef) {
+      try {
+        await addDoc(recognitionsColRef, fields);
+        showToast('Recognition restored', false);
+        return;
+      } catch (err) {}
+    }
+    state.allRecognitions = [backup, ...state.allRecognitions].sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''));
+    state.recognitions = state.allRecognitions.filter((d) => isRecognitionInCurrentShift(d));
+    saveLocalShoutouts();
+    renderShoutouts();
+    showToast('Recognition restored', false);
+  });
 });
 
 async function handleShoutoutCopy(mode) {
-  if (state.recognitions.length === 0) return showToast('No recognitions logged yet tonight', false);
+  const logs = state.shoutoutFilter === 'leaderboard'
+    ? (state.allRecognitions.length ? state.allRecognitions : state.recognitions)
+    : getFilteredShoutoutLogs();
+  if (logs.length === 0) return showToast('No recognitions to copy in current view', false);
   const dateStr = getShiftDateKey();
+  const scopeLabel = state.shoutoutFilter === 'week'
+    ? 'Past 7 Days'
+    : (state.shoutoutFilter === 'all' || state.shoutoutFilter === 'leaderboard' ? 'All Logged' : `Shift ${dateStr}`);
+
   let text = '';
   if (mode === 'slack') {
-    text = `Safety Shoutouts — Shift ${dateStr}\nHuge thanks to these associates keeping the floor safe tonight:\n` +
-      state.recognitions.map((l) => `• @${l.associate} (${l.zone}, ${l.phase}) — ${(l.behaviors || []).join(' & ')}${l.note ? ` (${l.note})` : ''}`).join('\n');
+    text = `Safety Shoutouts — ${scopeLabel}\nHuge thanks to these associates keeping the floor safe:\n` +
+      logs.map((l) => `• ${formatSlackMention(l.associate)} (${l.zone}, ${l.phase}) — ${(l.behaviors || []).join(' & ')}${l.note ? ` (${l.note})` : ''}`).join('\n');
   } else {
     const counts = {};
-    state.recognitions.forEach((l) => (l.behaviors || []).forEach((b) => { counts[b] = (counts[b] || 0) + 1; }));
+    logs.forEach((l) => (l.behaviors || []).forEach((b) => { counts[b] = (counts[b] || 0) + 1; }));
     const breakdown = Object.entries(counts).map(([k, v]) => `${k}: ${v}`).join(' | ');
-    const names = [...new Set(state.recognitions.map((l) => l.associate))].join(', ');
-    text = `WHS Positive Safety Engagements — ${dateStr} (Total: ${state.recognitions.length})\n• ${breakdown}\n• Associates Recognized: ${names}`;
+    const names = [...new Set(logs.map((l) => formatSlackMention(l.associate)))].join(', ');
+    text = `WHS Positive Safety Engagements — ${scopeLabel} (Total: ${logs.length})\n• ${breakdown}\n• Associates Recognized: ${names}`;
   }
   const copied = await copyTextToClipboard(text);
   if (copied) showToast(`Copied ${mode === 'slack' ? 'Slack' : 'WHS'} shoutouts!`, false);
@@ -1388,6 +2593,30 @@ async function handleShoutoutCopy(mode) {
 
 elBtnCopySoSlack.addEventListener('click', () => handleShoutoutCopy('slack'));
 elBtnCopySoWhs.addEventListener('click', () => handleShoutoutCopy('whs'));
+if (elBtnExportSoCsv) {
+  elBtnExportSoCsv.addEventListener('click', () => {
+    const logs = getFilteredShoutoutLogs();
+    if (logs.length === 0) {
+      showToast('No recognitions in this view to export', false);
+      return;
+    }
+    const rows = [['Shift Date', 'Timestamp', 'Associate', 'Zone', 'Phase', 'Behaviors', 'Note']];
+    logs.forEach((l) => {
+      rows.push([
+        l.shiftDate || '',
+        l.timestamp || '',
+        l.associate || '',
+        l.zone || '',
+        l.phase || '',
+        (l.behaviors || []).join(' | '),
+        l.note || '',
+      ]);
+    });
+    const csvContent = '\uFEFF' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n');
+    triggerFileDownload(new Blob([csvContent], { type: 'text/csv;charset=utf-8;' }), `safety-shoutouts-${getShiftDateKey()}.csv`);
+    showToast(`Exported ${logs.length} recognition(s) to CSV!`, false);
+  });
+}
 
 // -----------------------------------------------------------------------
 // 8. TAB 1: STOW TRACKER LOGIC & RENDERING
@@ -1399,6 +2628,43 @@ function getAisleState(key) {
 function isAisleMissing(aisle) {
   const s = getAisleState(aisle.key);
   return (aisle.required && !s.cart && !s.declined) || (s.cart && !s.bin);
+}
+
+function applyStowAisleAction(currentState, action) {
+  const cur = {
+    cart: Boolean(currentState && currentState.cart),
+    bin: Boolean(currentState && currentState.bin),
+    declined: Boolean(currentState && currentState.declined),
+  };
+  if (action === 'toggle-ready') {
+    if (cur.cart && cur.bin && !cur.declined) {
+      return { cart: false, bin: false, declined: false };
+    }
+    return { cart: true, bin: true, declined: false };
+  }
+  if (action === 'toggle-cart') {
+    cur.cart = !cur.cart;
+    if (cur.cart) cur.declined = false;
+    else cur.bin = false;
+    return cur;
+  }
+  if (action === 'toggle-bin') {
+    cur.bin = !cur.bin;
+    if (cur.bin) {
+      cur.cart = true;
+      cur.declined = false;
+    }
+    return cur;
+  }
+  if (action === 'toggle-declined') {
+    cur.declined = !cur.declined;
+    if (cur.declined) {
+      cur.cart = false;
+      cur.bin = false;
+    }
+    return cur;
+  }
+  return cur;
 }
 
 function calculateMetrics() {
@@ -1417,39 +2683,320 @@ function calculateMetrics() {
   return { totalRequired, requiredCompliant, missingCarts, missingBins, extraP2bCarts };
 }
 
-function generateShiftSummary() {
+function buildStowExportPayload() {
   const m = calculateMetrics();
   const pct = m.totalRequired > 0 ? Math.round((m.requiredCompliant / m.totalRequired) * 100) : 0;
   const missingCartList = [], missingBinList = [], declinedList = [], p2bExtraList = [];
-  CLUSTERS.forEach((cluster) => {
+  const clusterStats = CLUSTERS.map((cluster) => {
+    let ready = 0, missingCart = 0, missingBin = 0, extra = 0, declined = 0;
+    const issues = [];
     cluster.aisles.forEach((aisle) => {
       const s = getAisleState(aisle.key);
       if (cluster.required) {
-        if (s.declined) declinedList.push(aisle.label);
-        else if (!s.cart) missingCartList.push(aisle.label);
-      } else if (s.cart) p2bExtraList.push(aisle.label);
-      if (s.cart && !s.bin) missingBinList.push(aisle.label);
+        if (s.declined) {
+          declined++;
+          ready++;
+          declinedList.push(aisle.label);
+        } else if (s.cart && s.bin) {
+          ready++;
+        } else if (!s.cart) {
+          missingCart++;
+          missingCartList.push(aisle.label);
+          issues.push(`${aisle.pairLabel} (No Cart)`);
+        }
+      } else if (s.cart) {
+        extra++;
+        p2bExtraList.push(aisle.label);
+      }
+      if (s.cart && !s.bin) {
+        missingBin++;
+        missingBinList.push(aisle.label);
+        issues.push(`${aisle.pairLabel} (No Bin)`);
+      }
     });
+    const clusterPct = cluster.required && cluster.aisles.length
+      ? Math.round((ready / cluster.aisles.length) * 100)
+      : null;
+    return {
+      id: cluster.id,
+      required: cluster.required,
+      total: cluster.aisles.length,
+      ready,
+      missingCart,
+      missingBin,
+      declined,
+      extra,
+      pct: clusterPct,
+      issues,
+    };
   });
-  const timestamp = new Date().toLocaleString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
+
+  return {
+    shiftDate: getShiftDateKey(),
+    generatedAt: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }),
+    metrics: { ...m, pct },
+    missingCartList,
+    missingBinList,
+    declinedList,
+    p2bExtraList,
+    clusterStats,
+  };
+}
+
+function generateShiftSummary() {
+  const p = buildStowExportPayload();
+  const m = p.metrics;
   const fmt = (arr) => (arr.length > 0 ? arr.join(', ') : 'None');
   return [
-    `Safety Champion — Stow Cart & Jiffy Bin Audit (${timestamp})`,
-    `Required Compliance: ${m.requiredCompliant}/${m.totalRequired} (${pct}%)`,
-    `Missing Carts (${missingCartList.length}): ${fmt(missingCartList)}`,
-    `Missing Jiffy Bins (${missingBinList.length}): ${fmt(missingBinList)}`,
-    `Declined by Associate (${declinedList.length}): ${fmt(declinedList)}`,
-    `P2B Extra Carts (B & A) (${p2bExtraList.length}): ${fmt(p2bExtraList)}`,
+    `*Stow Cart & Jiffy Bin Check — ${p.shiftDate} (${p.generatedAt})*`,
+    `Compliance: *${m.requiredCompliant}/${m.totalRequired} (${m.pct}%)* | Extra P2B: *${m.extraP2bCarts}*`,
+    `• Missing Carts (${p.missingCartList.length}): ${fmt(p.missingCartList)}`,
+    `• Missing Jiffy Bins (${p.missingBinList.length}): ${fmt(p.missingBinList)}`,
+    `• Opt-Out (${p.declinedList.length}): ${fmt(p.declinedList)}`,
+    `• P2B Extra (B & A) (${p.p2bExtraList.length}): ${fmt(p.p2bExtraList)}`,
   ].join('\n');
+}
+
+function renderStowScorecardCanvas(payload) {
+  const canvas = elAuditExportCanvas;
+  const ctx = canvas.getContext('2d');
+  const SCALE = 2;
+  const W = 860;
+  const PAD = 28;
+  const INNER_W = W - PAD * 2;
+  const FONT = 'Inter, system-ui, -apple-system, sans-serif';
+
+  const issueClusters = payload.clusterStats.filter((c) => c.issues.length > 0);
+  const preparedRows = issueClusters.map((c) => {
+    ctx.font = `600 12.5px ${FONT}`;
+    const lines = wrapTokens(ctx, c.issues, INNER_W - 130);
+    const rowH = Math.max(42, 18 + lines.length * 18 + 10);
+    return { clusterId: c.id, lines, rowH };
+  });
+
+  const headerH = 92;
+  const heroH = 112;
+  const clusterHeaderH = 26;
+  const clusterH = 98;
+  const issuesHeaderH = 26;
+  const issuesBodyH = preparedRows.length === 0
+    ? 56
+    : preparedRows.reduce((s, r) => s + r.rowH + 8, -8);
+  const footerH = 44;
+
+  const H = headerH + 20 + heroH + 22 + clusterHeaderH + clusterH + 22 + issuesHeaderH + issuesBodyH + 24 + footerH;
+  canvas.width = W * SCALE;
+  canvas.height = H * SCALE;
+  ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, W, H);
+
+  // Header
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(0, 0, W, headerH);
+  ctx.fillStyle = '#f59e0b';
+  ctx.fillRect(0, headerH - 4, W, 4);
+
+  ctx.fillStyle = '#fbbf24';
+  ctx.font = `800 11px ${FONT}`;
+  ctx.fillText('SAFETY CHAMPION HUB • STOW FLOOR READINESS', PAD, 27);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `800 22px ${FONT}`;
+  ctx.fillText('Stow Cart & Jiffy Bin Scorecard', PAD, 56);
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = `600 12.5px ${FONT}`;
+  ctx.fillText(`${formatAuditDateLabel(payload.shiftDate, true)}  •  ${payload.generatedAt}`, PAD, 76);
+
+  const m = payload.metrics;
+  const pctBadge = `${m.pct}%`;
+  drawRoundedRect(ctx, W - PAD - 88, 20, 88, 52, 12);
+  ctx.fillStyle = m.pct >= 90 ? '#10b981' : (m.pct >= 75 ? '#f59e0b' : '#e11d48');
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `800 22px ${FONT}`;
+  const pw = ctx.measureText(pctBadge).width;
+  ctx.fillText(pctBadge, W - PAD - 44 - pw / 2, 54);
+
+  // Hero KPIs
+  const heroY = headerH + 20;
+  const gap = 14;
+  const cardW = (INNER_W - gap * 3) / 4;
+  const heroCards = [
+    { label: 'REQUIRED READY', val: `${m.requiredCompliant}/${m.totalRequired}`, sub: `${m.pct}% compliant`, bg: '#ecfdf5', border: '#a7f3d0', text: '#047857' },
+    { label: 'MISSING CARTS', val: String(m.missingCarts), sub: 'Required G–C', bg: m.missingCarts ? '#fff1f2' : '#f8fafc', border: m.missingCarts ? '#fecdd3' : '#e2e8f0', text: m.missingCarts ? '#be123c' : '#334155' },
+    { label: 'MISSING BINS', val: String(m.missingBins), sub: 'Carts w/o bin', bg: m.missingBins ? '#fffbeb' : '#f8fafc', border: m.missingBins ? '#fde68a' : '#e2e8f0', text: m.missingBins ? '#b45309' : '#334155' },
+    { label: 'P2B EXTRA CARTS', val: String(m.extraP2bCarts), sub: 'Optional B & A', bg: '#f0f9ff', border: '#bae6fd', text: '#0369a1' },
+  ];
+  heroCards.forEach((c, i) => {
+    const cx = PAD + i * (cardW + gap);
+    drawRoundedRect(ctx, cx, heroY, cardW, heroH, 12);
+    ctx.fillStyle = c.bg;
+    ctx.fill();
+    ctx.strokeStyle = c.border;
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    ctx.fillStyle = '#475569';
+    ctx.font = `800 10.5px ${FONT}`;
+    ctx.fillText(c.label, cx + 14, heroY + 24);
+    ctx.fillStyle = c.text;
+    ctx.font = `800 30px ${FONT}`;
+    ctx.fillText(c.val, cx + 14, heroY + 66);
+    ctx.fillStyle = '#475569';
+    ctx.font = `600 11px ${FONT}`;
+    ctx.fillText(c.sub, cx + 14, heroY + 92);
+  });
+
+  // Cluster Grid
+  const clusterHeaderY = heroY + heroH + 22;
+  const clusterY = clusterHeaderY + clusterHeaderH;
+  ctx.fillStyle = '#0f172a';
+  ctx.font = `800 13px ${FONT}`;
+  ctx.fillText('CLUSTER READINESS (G → A)', PAD, clusterHeaderY + 12);
+
+  const clGap = 12;
+  const clW = (INNER_W - clGap * (payload.clusterStats.length - 1)) / payload.clusterStats.length;
+  payload.clusterStats.forEach((cm, i) => {
+    const x = PAD + i * (clW + clGap);
+    drawRoundedRect(ctx, x, clusterY, clW, clusterH, 12);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fill();
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    ctx.fillStyle = '#334155';
+    ctx.font = `800 13px ${FONT}`;
+    ctx.fillText(`Cluster ${cm.id}`, x + 12, clusterY + 24);
+
+    if (cm.required) {
+      ctx.fillStyle = cm.pct === 100 ? '#047857' : (cm.pct >= 75 ? '#b45309' : '#be123c');
+      ctx.font = `800 22px ${FONT}`;
+      ctx.fillText(`${cm.pct}%`, x + 12, clusterY + 56);
+      ctx.fillStyle = '#475569';
+      ctx.font = `700 11px ${FONT}`;
+      ctx.fillText(`${cm.ready}/${cm.total} ready`, x + 12, clusterY + 80);
+    } else {
+      ctx.fillStyle = '#0369a1';
+      ctx.font = `800 22px ${FONT}`;
+      ctx.fillText(`${cm.extra}`, x + 12, clusterY + 56);
+      ctx.fillStyle = '#475569';
+      ctx.font = `700 11px ${FONT}`;
+      ctx.fillText('P2B extra', x + 12, clusterY + 80);
+    }
+  });
+
+  // Attention rows
+  const issuesHeaderY = clusterY + clusterH + 22;
+  const issuesBodyY = issuesHeaderY + issuesHeaderH;
+  ctx.fillStyle = '#0f172a';
+  ctx.font = `800 13px ${FONT}`;
+  ctx.fillText('AISLES NEEDING CARTS / BINS', PAD, issuesHeaderY + 12);
+
+  if (preparedRows.length === 0) {
+    drawRoundedRect(ctx, PAD, issuesBodyY, INNER_W, 54, 12);
+    ctx.fillStyle = '#ecfdf5';
+    ctx.fill();
+    ctx.strokeStyle = '#a7f3d0';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.fillStyle = '#047857';
+    ctx.font = `700 14px ${FONT}`;
+    ctx.fillText('✓ All required clusters have Stow Carts & Jiffy Bins in place!', PAD + 18, issuesBodyY + 32);
+  } else {
+    let rowY = issuesBodyY;
+    preparedRows.forEach((row) => {
+      drawRoundedRect(ctx, PAD, rowY, INNER_W, row.rowH, 10);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fill();
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      drawRoundedRect(ctx, PAD + 10, rowY + 8, 84, 24, 6);
+      ctx.fillStyle = '#1e293b';
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `800 11.5px ${FONT}`;
+      ctx.fillText(`Cluster ${row.clusterId}`, PAD + 22, rowY + 24);
+
+      ctx.fillStyle = '#334155';
+      ctx.font = `600 12.5px ${FONT}`;
+      row.lines.forEach((line, li) => ctx.fillText(line, PAD + 106, rowY + 24 + li * 18));
+      rowY += row.rowH + 8;
+    });
+  }
+
+  // Footer
+  const footerY = H - footerH;
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(0, footerY, W, footerH);
+  ctx.strokeStyle = '#e2e8f0';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, footerY);
+  ctx.lineTo(W, footerY);
+  ctx.stroke();
+  ctx.fillStyle = '#64748b';
+  ctx.font = `600 11px ${FONT}`;
+  ctx.fillText('Safety Champion Hub • Stow Cart & Jiffy Bin Tracker', PAD, footerY + 26);
+
+  elAuditExportPreviewImg.src = canvas.toDataURL('image/png');
+}
+
+function downloadStowCsv(payload) {
+  const m = payload.metrics;
+  const rows = [
+    ['Stow Cart & Jiffy Bin Report'],
+    ['Shift Date', payload.shiftDate, 'Generated', payload.generatedAt, 'Required Ready', `${m.requiredCompliant}/${m.totalRequired}`, 'Compliance %', `${m.pct}%`, 'Missing Carts', m.missingCarts, 'Missing Bins', m.missingBins, 'Extra P2B', m.extraP2bCarts],
+    [],
+    ['Cluster', 'Aisle', 'Required', 'Stow Cart', 'Jiffy Bin', 'Declined', 'Status'],
+  ];
+  CLUSTERS.forEach((cluster) => {
+    cluster.aisles.forEach((aisle) => {
+      const s = getAisleState(aisle.key);
+      let status = 'Ready';
+      if (cluster.required) {
+        if (s.declined) status = 'Declined';
+        else if (!s.cart) status = 'Needs Cart';
+        else if (!s.bin) status = 'Needs Bin';
+      } else {
+        if (s.cart && s.bin) status = 'Extra Ready';
+        else if (s.cart && !s.bin) status = 'Needs Bin';
+        else status = 'Optional';
+      }
+      rows.push([cluster.id, aisle.label, cluster.required ? 'Yes' : 'P2B', s.cart ? 'Yes' : 'No', s.bin ? 'Yes' : 'No', s.declined ? 'Yes' : 'No', status]);
+    });
+  });
+  const csvContent = '\uFEFF' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n');
+  triggerFileDownload(new Blob([csvContent], { type: 'text/csv;charset=utf-8;' }), `stow-tracker-${payload.shiftDate}.csv`);
+  showToast('Stow tracker spreadsheet (.csv) downloaded!', false);
+}
+
+function openStowExportModal() {
+  currentExportMode = 'stow';
+  const payload = buildStowExportPayload();
+  currentAuditExportPayload = payload;
+  elAuditExportModalTitle.textContent = 'Share / Export Stow Scorecard';
+  elAuditExportModalSub.textContent = 'Copy visual graphic for Slack or download a CSV spreadsheet';
+  renderStowScorecardCanvas(payload);
+  elAuditExportTextPreview.textContent = generateShiftSummary();
+  elAuditExportModal.classList.remove('hidden');
+  elAuditExportModal.classList.add('flex');
 }
 
 function renderDashboard() {
   const m = calculateMetrics();
   const pct = m.totalRequired > 0 ? Math.round((m.requiredCompliant / m.totalRequired) * 100) : 0;
+  if (elStowProgressText) {
+    elStowProgressText.textContent = `${m.requiredCompliant} / ${m.totalRequired} Required Ready`;
+  }
   elStatCompliant.textContent = m.requiredCompliant;
   elStatRequiredTotal.textContent = `/ ${m.totalRequired}`;
   elStatCompliantPct.textContent = `${pct}%`;
   elTabBadgeStow.textContent = `${pct}%`;
+  if (elQuickBadgeStow) elQuickBadgeStow.textContent = `${pct}%`;
   elStatMissingCarts.textContent = m.missingCarts;
   elStatMissingBins.textContent = m.missingBins;
   elStatP2bCarts.textContent = m.extraP2bCarts;
@@ -1469,15 +3016,22 @@ function renderFilterBar() {
     return `<button type="button" data-filter-cluster="${opt}" class="${classes}">${opt === 'ALL' ? 'All' : opt}</button>`;
   }).join('');
 
+  const missingTotal = CLUSTERS.reduce(
+    (sum, cluster) => sum + cluster.aisles.filter((a) => isAisleMissing(a)).length,
+    0
+  );
+  if (elStowMissingCount) elStowMissingCount.textContent = String(missingTotal);
+
   elBtnMissingOnly.setAttribute('aria-pressed', String(state.missingOnly));
   elBtnMissingOnly.className = state.missingOnly
-    ? 'shrink-0 w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition active:scale-95 bg-amber-500 text-white border-amber-600 shadow-sm'
+    ? 'shrink-0 w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition active:scale-95 bg-amber-500 text-slate-950 border-amber-600 shadow-sm'
     : 'shrink-0 w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition active:scale-95 bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200';
 }
 
 function buildAisleRowHTML(aisle) {
   const s = getAisleState(aisle.key);
   const needsBin = s.cart && !s.bin;
+  const isReady = Boolean(s.cart && s.bin && !s.declined);
   let borderClass = 'border-l-slate-300', rowBgClass = 'bg-white', statusSubtext = '';
 
   if (aisle.required) {
@@ -1491,8 +3045,12 @@ function buildAisleRowHTML(aisle) {
     else { borderClass = 'border-l-sky-400'; statusSubtext = '<span class="text-[11px] font-medium text-sky-600">Optional</span>'; }
   }
 
+  const readyBtnClass = isReady
+    ? 'bg-emerald-600 text-white border-emerald-700 shadow-sm'
+    : 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100';
   const cartBtnClass = s.cart ? 'bg-emerald-600 text-white border-emerald-700 shadow-sm' : 'bg-slate-50 text-slate-600 border-slate-300 hover:bg-slate-100';
   const binBtnClass = s.bin ? 'bg-teal-600 text-white border-teal-700 shadow-sm' : (needsBin ? 'bg-amber-50 text-amber-900 border-2 border-amber-500 shadow-xs ring-2 ring-amber-200/70' : 'bg-slate-50 text-slate-600 border-slate-300 hover:bg-slate-100');
+  const readyBtnHTML = `<button type="button" data-action="toggle-ready" data-key="${aisle.key}" class="min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl border text-xs font-extrabold inline-flex items-center justify-center gap-1 transition active:scale-95 ${readyBtnClass}"><span>✓ Ready</span></button>`;
   const declinedBtnHTML = aisle.required ? `<button type="button" data-action="toggle-declined" data-key="${aisle.key}" class="min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1 transition active:scale-95 ${s.declined ? 'bg-purple-600 text-white border-purple-700 shadow-sm' : 'bg-slate-50 text-slate-500 border-slate-300 hover:bg-slate-100'}"><span>Declined</span></button>` : '';
 
   return `
@@ -1501,7 +3059,8 @@ function buildAisleRowHTML(aisle) {
         <span class="text-sm sm:text-base font-extrabold tracking-tight ${s.declined ? 'text-slate-500' : 'text-slate-900'}">${aisle.label}</span>
         ${statusSubtext}
       </div>
-      <div class="grid ${aisle.required ? 'grid-cols-3' : 'grid-cols-2'} sm:flex items-center gap-2 w-full sm:w-auto">
+      <div class="grid ${aisle.required ? 'grid-cols-2' : 'grid-cols-3'} sm:flex items-center gap-2 w-full sm:w-auto">
+        ${readyBtnHTML}
         <button type="button" data-action="toggle-cart" data-key="${aisle.key}" class="min-h-[44px] px-2.5 sm:px-3.5 py-2 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 transition active:scale-95 ${cartBtnClass}"><span>Cart</span></button>
         <button type="button" data-action="toggle-bin" data-key="${aisle.key}" class="min-h-[44px] px-2.5 sm:px-3.5 py-2 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 transition active:scale-95 ${binBtnClass}"><span>Jiffy Bin</span></button>
         ${declinedBtnHTML}
@@ -1563,7 +3122,7 @@ function renderClusters() {
   elEmptyState.classList.toggle('hidden', renderedSections !== 0);
 }
 
-function renderAll() { renderDashboard(); renderFilterBar(); renderClusters(); }
+function renderAll() { renderDashboard(); renderFilterBar(); renderClusters(); renderBottomDock(); }
 
 // Stow & Modal Event Listeners
 elClusterPills.addEventListener('click', (e) => {
@@ -1588,56 +3147,50 @@ elClustersContainer.addEventListener('click', (e) => {
     const cid = target.getAttribute('data-cluster');
     const cluster = CLUSTERS.find((c) => c.id === cid);
     if (!cluster) return;
-    previousAislesSnapshot = JSON.parse(JSON.stringify(state.aisles));
-    previousAuditSnapshot = null;
+    const prevAisles = JSON.parse(JSON.stringify(state.aisles));
     cluster.aisles.forEach((a) => { if (!getAisleState(a.key).declined) state.aisles[a.key] = { cart: true, bin: true, declined: false }; });
-    saveState(); renderAll();
-    return showToast(`Cluster ${cid} marked Cart + Bin`, true);
+    saveState();
+    renderAll();
+    return registerUndo(`Cluster ${cid} marked Cart + Bin`, () => {
+      state.aisles = prevAisles;
+      saveState();
+      renderAll();
+      showToast('Cluster bulk action undone', false);
+    });
   }
   const key = target.getAttribute('data-key');
   if (!key) return;
-  const cur = { ...getAisleState(key) };
-  if (action === 'toggle-cart') { cur.cart = !cur.cart; if (cur.cart) cur.declined = false; }
-  else if (action === 'toggle-bin') { cur.bin = !cur.bin; if (cur.bin) cur.declined = false; }
-  else if (action === 'toggle-declined') { cur.declined = !cur.declined; if (cur.declined) { cur.cart = false; cur.bin = false; } }
-  state.aisles[key] = cur;
-  saveState(); renderAll();
+  state.aisles[key] = applyStowAisleAction(getAisleState(key), action);
+  saveState();
+  renderAll();
 });
 
-elToastUndo.addEventListener('click', () => {
-  if (previousAuditHistorySnapshot) {
-    state.auditHistory = previousAuditHistorySnapshot;
-    previousAuditHistorySnapshot = null;
-    saveAuditHistory();
-    renderAuditAll();
-    showToast('Saved shift restored', false);
-  } else if (previousAuditSnapshot) {
-    state.auditAisles = previousAuditSnapshot;
-    previousAuditSnapshot = null;
-    saveAuditState();
-    renderAuditAll();
-    showToast('Audit action undone', false);
-  } else if (previousAislesSnapshot) {
-    state.aisles = previousAislesSnapshot; previousAislesSnapshot = null;
-    saveState(); renderAll(); showToast('Action undone', false);
-  }
-});
 elBtnDismissBanner.addEventListener('click', () => elConfigBanner.classList.add('hidden'));
-elBtnResetShift.addEventListener('click', () => { elResetModal.classList.remove('hidden'); elResetModal.classList.add('flex'); });
-elBtnCancelReset.addEventListener('click', () => { elResetModal.classList.add('hidden'); elResetModal.classList.remove('flex'); });
-elBtnConfirmReset.addEventListener('click', () => {
-  previousAislesSnapshot = JSON.parse(JSON.stringify(state.aisles));
-  previousAuditSnapshot = null;
-  previousAuditHistorySnapshot = null;
-  state.aisles = {}; saveState();
-  elResetModal.classList.add('hidden'); elResetModal.classList.remove('flex');
-  renderAll(); showToast('Shift checklist reset', true);
+elBtnResetShift.addEventListener('click', () => {
+  if (Object.keys(state.aisles).length === 0) {
+    showToast('Stow tracker is already empty', false);
+    return;
+  }
+  openConfirmModal({
+    title: 'Reset Entire Shift?',
+    message: 'This clears all Cart, Jiffy Bin, and Declined statuses across Clusters G → A for a fresh shift. You can tap Undo right after if needed.',
+    confirmLabel: 'Yes, Reset Shift',
+    confirmTone: 'danger',
+    onConfirm: () => {
+      const prevAisles = JSON.parse(JSON.stringify(state.aisles));
+      state.aisles = {};
+      saveState();
+      renderAll();
+      registerUndo('Shift checklist reset', () => {
+        state.aisles = prevAisles;
+        saveState();
+        renderAll();
+        showToast('Shift checklist restored', false);
+      });
+    },
+  });
 });
-elBtnCopySummary.addEventListener('click', async () => {
-  const text = generateShiftSummary();
-  if (await copyTextToClipboard(text)) showToast('Shift summary copied for Slack!', false);
-  else openSummaryModal(text);
-});
+elBtnCopySummary.addEventListener('click', openStowExportModal);
 elBtnSelectSummary.addEventListener('click', () => { elSummaryTextarea.focus(); elSummaryTextarea.select(); });
 elBtnCloseSummary.addEventListener('click', closeSummaryModal);
 elBtnCloseSummaryX.addEventListener('click', closeSummaryModal);
@@ -1660,6 +3213,68 @@ function getAssociateMissingLabel(assoc) {
   return '';
 }
 
+function getAssociateActivitySummary(assoc, nowMs = Date.now()) {
+  const aliases = new Set();
+  if (assoc.name && assoc.name.trim()) aliases.add(assoc.name.trim().toLowerCase());
+  if (assoc.login && assoc.login.trim()) aliases.add(assoc.login.trim().toLowerCase());
+  const fullLabel = formatAssociateLabel(assoc).toLowerCase();
+  if (fullLabel) aliases.add(fullLabel);
+
+  const matchesAssoc = (rawVal) => {
+    const clean = (rawVal || '').trim().toLowerCase();
+    if (!clean) return false;
+    if (aliases.has(clean)) return true;
+    const parsed = parseAssociateInput(rawVal);
+    if (parsed.login && aliases.has(parsed.login.trim().toLowerCase())) return true;
+    if (parsed.name && aliases.has(parsed.name.trim().toLowerCase())) return true;
+    return false;
+  };
+
+  const recSource = state.allRecognitions.length ? state.allRecognitions : state.recognitions;
+  const shoutouts = recSource.filter((r) => matchesAssoc(r.associate)).length;
+  const ppeOut = state.ppeCheckouts.filter(
+    (c) => (c.status === 'out' || c.status === 'followup') && matchesAssoc(c.associate)
+  ).length;
+  const activeWarnings = state.warnings.filter(
+    (w) => isWarningActive(w, nowMs) && matchesAssoc(w.associate)
+  ).length;
+
+  return { shoutouts, ppeOut, activeWarnings };
+}
+
+function parseBulkAssociateLines(rawText) {
+  const lines = String(rawText || '').split(/\r?\n/);
+  const results = [];
+  lines.forEach((rawLine, index) => {
+    const trimmed = rawLine.trim();
+    if (!trimmed) return;
+    const cleaned = trimmed.replace(/^["']|["']$/g, '');
+    if (
+      index === 0 &&
+      /^["']?(name|associate|full[\s_]?name)["']?(\s*[,\t;|]+\s*["']?(login|id|login\s*id|username|badge)["']?([,\t;|].*)?)?$/i.test(cleaned)
+    ) {
+      return;
+    }
+
+    let name = '';
+    let login = '';
+    const delimited = cleaned.split(/[,\t;|]+/).map((p) => p.trim().replace(/^["']|["']$/g, ''));
+    if (delimited.length >= 2) {
+      name = delimited[0];
+      login = delimited[1].replace(/^@+/, '');
+    } else {
+      const parsed = parseAssociateInput(cleaned);
+      name = parsed.name;
+      login = (parsed.login || '').replace(/^@+/, '');
+    }
+
+    if (name || login) {
+      results.push({ name, login });
+    }
+  });
+  return results;
+}
+
 function resetAssociateForm() {
   state.editingAssociateId = null;
   elAssocName.value = '';
@@ -1669,11 +3284,25 @@ function resetAssociateForm() {
   elBtnCancelEditAssociate.classList.add('hidden');
 }
 
+function openAssocBulkModal() {
+  if (elAssocBulkFile) elAssocBulkFile.value = '';
+  elAssocBulkModal.classList.remove('hidden');
+  elAssocBulkModal.classList.add('flex');
+  setTimeout(() => elAssocBulkTextarea.focus(), 40);
+}
+
+function closeAssocBulkModal() {
+  if (!elAssocBulkModal || elAssocBulkModal.classList.contains('hidden')) return;
+  elAssocBulkModal.classList.add('hidden');
+  elAssocBulkModal.classList.remove('flex');
+}
+
 function renderAssociates() {
   const total = state.associates.length;
   const incompleteTotal = state.associates.filter(isAssociateIncomplete).length;
 
   elTabBadgeAssociates.textContent = total;
+  if (elQuickBadgeAssociates) elQuickBadgeAssociates.textContent = total;
   elAssocTotalCount.textContent = total;
   elAssocIncompleteCount.textContent = incompleteTotal;
   elAssocIncompleteSummary.classList.toggle('hidden', incompleteTotal === 0);
@@ -1713,11 +3342,12 @@ function renderAssociates() {
       elAssocEmptySub.textContent = `No entries match "${elAssocSearch.value.trim()}". Try another search or add them above.`;
     } else {
       elAssocEmptyTitle.textContent = 'No associates logged yet.';
-      elAssocEmptySub.textContent = 'Add associates above, or log a Shoutout / PPE checkout to build your directory automatically.';
+      elAssocEmptySub.textContent = 'Add associates above, paste a roster, or import from logs.';
     }
     return;
   }
 
+  const nowMs = Date.now();
   elAssocEmptyState.classList.add('hidden');
   elAssocList.innerHTML = filtered.map((a) => {
     const primary = a.name || a.login || 'Unnamed';
@@ -1725,6 +3355,7 @@ function renderAssociates() {
     const isEditing = state.editingAssociateId === a.id;
     const incomplete = isAssociateIncomplete(a);
     const missingLabel = getAssociateMissingLabel(a);
+    const act = getAssociateActivitySummary(a, nowMs);
 
     const idPill = a.login
       ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200 font-mono">@${escapeHtml(a.login)}</span>`
@@ -1733,6 +3364,12 @@ function renderAssociates() {
     const incompleteBadge = incomplete
       ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-100 text-amber-900 border border-amber-300"><svg class="w-3 h-3 text-amber-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" /></svg>Incomplete &bull; Needs ${escapeHtml(missingLabel)}</span>`
       : '';
+
+    const activityPills = [
+      act.shoutouts > 0 ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">${act.shoutouts} Shoutout${act.shoutouts === 1 ? '' : 's'}</span>` : '',
+      act.ppeOut > 0 ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200">${act.ppeOut} PPE Out</span>` : '',
+      act.activeWarnings > 0 ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">${act.activeWarnings} Warning${act.activeWarnings === 1 ? '' : 's'} (14d)</span>` : '',
+    ].filter(Boolean).join('');
 
     const subHint = incomplete
       ? `<p class="text-[11px] text-amber-800/90 font-medium mt-0.5">More info needed — tap Edit to add ${escapeHtml(missingLabel.toLowerCase())}</p>`
@@ -1747,25 +3384,33 @@ function renderAssociates() {
       : 'bg-slate-900 text-amber-400';
 
     return `
-      <div class="px-4 py-3 flex items-center justify-between gap-3 ${rowBg} ${rowBorder} transition">
-        <div class="flex items-center gap-3 min-w-0">
-          <div class="w-9 h-9 rounded-xl ${avatarStyle} font-extrabold text-xs flex items-center justify-center shrink-0">
-            ${escapeHtml(initial)}
-          </div>
-          <div class="min-w-0">
-            <div class="flex items-center gap-1.5 flex-wrap">
-              <span class="text-sm font-extrabold text-slate-900 truncate">${escapeHtml(primary)}</span>
-              ${idPill}
-              ${incompleteBadge}
+      <div class="px-4 py-3 space-y-2 ${rowBg} ${rowBorder} transition">
+        <div class="flex items-start justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-9 h-9 rounded-xl ${avatarStyle} font-extrabold text-xs flex items-center justify-center shrink-0">
+              ${escapeHtml(initial)}
             </div>
-            ${subHint}
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-sm font-extrabold text-slate-900 truncate">${escapeHtml(primary)}</span>
+                ${idPill}
+                ${incompleteBadge}
+              </div>
+              ${activityPills ? `<div class="flex items-center gap-1 flex-wrap mt-1">${activityPills}</div>` : ''}
+              ${subHint}
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" data-edit-assoc="${escapeHtml(a.id)}" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold ${incomplete ? 'bg-amber-400 text-slate-950 border border-amber-500/50 hover:bg-amber-300' : 'bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200'} active:scale-95 transition">Edit</button>
+            <button type="button" data-delete-assoc="${escapeHtml(a.id)}" aria-label="Remove associate" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 active:scale-95 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
           </div>
         </div>
-        <div class="flex items-center gap-1.5 shrink-0">
-          <button type="button" data-edit-assoc="${escapeHtml(a.id)}" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold ${incomplete ? 'bg-amber-400 text-slate-950 border border-amber-500/50 hover:bg-amber-300' : 'bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200'} active:scale-95 transition">Edit</button>
-          <button type="button" data-delete-assoc="${escapeHtml(a.id)}" aria-label="Remove associate" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 active:scale-95 transition">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
-          </button>
+        <div class="flex items-center gap-1.5 flex-wrap pl-12">
+          <button type="button" data-quick-log="shoutout" data-assoc-id="${escapeHtml(a.id)}" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 active:scale-95 transition">+ Shoutout</button>
+          <button type="button" data-quick-log="ppe" data-assoc-id="${escapeHtml(a.id)}" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100 active:scale-95 transition">+ PPE Jacket</button>
+          <button type="button" data-quick-log="warning" data-assoc-id="${escapeHtml(a.id)}" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 active:scale-95 transition">+ Warning</button>
         </div>
       </div>
     `;
@@ -1774,7 +3419,7 @@ function renderAssociates() {
 
 async function handleSaveAssociate() {
   const name = elAssocName.value.trim();
-  const login = elAssocLogin.value.trim();
+  const login = elAssocLogin.value.trim().replace(/^@+/, '');
   if (!name && !login) {
     showToast('Enter an associate name, login/ID, or both', false);
     elAssocName.focus();
@@ -1784,12 +3429,33 @@ async function handleSaveAssociate() {
   const dup = state.associates.find((a) => {
     if (state.editingAssociateId && a.id === state.editingAssociateId) return false;
     const sameLogin = login && a.login && a.login.trim().toLowerCase() === login.toLowerCase();
-    const sameNameOnly = !login && !a.login && name && a.name && a.name.trim().toLowerCase() === name.toLowerCase();
-    return sameLogin || sameNameOnly;
+    const sameName = name && a.name && a.name.trim().toLowerCase() === name.toLowerCase();
+    return sameLogin || (sameName && (!login || !a.login));
   });
 
   if (dup) {
-    showToast(`Already in directory: ${formatAssociateLabel(dup)}`, false);
+    const mergedName = name || (dup.name || '').trim();
+    const mergedLogin = login || (dup.login || '').trim();
+    const wouldChange = mergedName !== (dup.name || '').trim() || mergedLogin !== (dup.login || '').trim();
+    if (!wouldChange) {
+      showToast(`Already in directory: ${formatAssociateLabel(dup)}`, false);
+      return;
+    }
+
+    openConfirmModal({
+      title: 'Merge With Existing Associate?',
+      message: `${formatAssociateLabel(dup)} is already in the directory. Update their record to "${formatAssociateLabel({ name: mergedName, login: mergedLogin })}"?`,
+      confirmLabel: 'Merge & Save',
+      confirmTone: 'emerald',
+      onConfirm: async () => {
+        await updateAssociateRecord(dup.id, { name: mergedName, login: mergedLogin });
+        if (state.editingAssociateId && state.editingAssociateId !== dup.id) {
+          await deleteAssociateRecord(state.editingAssociateId);
+        }
+        showToast(`Merged into ${formatAssociateLabel({ name: mergedName, login: mergedLogin })}`, false);
+        resetAssociateForm();
+      },
+    });
     return;
   }
 
@@ -1825,7 +3491,7 @@ elBtnImportAssociates.addEventListener('click', async () => {
         console.warn('Could not read recognitions for import:', err);
       }
     } else {
-      state.recognitions.forEach((r) => {
+      (state.allRecognitions.length ? state.allRecognitions : state.recognitions).forEach((r) => {
         const val = (r.associate || '').trim();
         if (val) rawValues.push(val);
       });
@@ -1844,6 +3510,23 @@ elBtnImportAssociates.addEventListener('click', async () => {
     } else {
       state.ppeCheckouts.forEach((c) => {
         const val = (c.associate || '').trim();
+        if (val) rawValues.push(val);
+      });
+    }
+
+    if (warningsColRef && warningsCloudEnabled) {
+      try {
+        const warnSnap = await getDocs(warningsColRef);
+        warnSnap.forEach((d) => {
+          const val = (d.data().associate || '').trim();
+          if (val) rawValues.push(val);
+        });
+      } catch (err) {
+        console.warn('Could not read warnings for import:', err);
+      }
+    } else {
+      state.warnings.forEach((w) => {
+        const val = (w.associate || '').trim();
         if (val) rawValues.push(val);
       });
     }
@@ -1881,9 +3564,91 @@ elBtnImportAssociates.addEventListener('click', async () => {
     }
   } finally {
     elBtnImportAssociates.disabled = false;
-    elBtnImportAssociatesLabel.textContent = 'Import from Logs';
+    elBtnImportAssociatesLabel.textContent = 'Import Logs';
   }
 });
+
+if (elBtnBulkImportAssociates) elBtnBulkImportAssociates.addEventListener('click', openAssocBulkModal);
+if (elBtnCloseAssocBulkX) elBtnCloseAssocBulkX.addEventListener('click', closeAssocBulkModal);
+if (elBtnCancelAssocBulk) elBtnCancelAssocBulk.addEventListener('click', closeAssocBulkModal);
+if (elAssocBulkModal) {
+  elAssocBulkModal.addEventListener('click', (e) => {
+    if (e.target === elAssocBulkModal) closeAssocBulkModal();
+  });
+}
+if (elAssocBulkFile) {
+  elAssocBulkFile.addEventListener('change', async () => {
+    const file = elAssocBulkFile.files && elAssocBulkFile.files[0];
+    if (!file) return;
+    try {
+      const txt = await file.text();
+      elAssocBulkTextarea.value = txt;
+    } catch (err) {
+      showToast('Could not read file', false);
+    }
+  });
+}
+if (elBtnConfirmAssocBulk) {
+  elBtnConfirmAssocBulk.addEventListener('click', async () => {
+    const parsedEntries = parseBulkAssociateLines(elAssocBulkTextarea.value);
+    if (parsedEntries.length === 0) {
+      showToast('Paste at least one associate line first', false);
+      elAssocBulkTextarea.focus();
+      return;
+    }
+
+    let added = 0;
+    let updated = 0;
+    let skipped = 0;
+    for (const item of parsedEntries) {
+      const lookupKey = formatAssociateLabel(item) || item.login || item.name;
+      const existing = findAssociateMatch(lookupKey) || (item.login && findAssociateMatch(item.login)) || (item.name && findAssociateMatch(item.name));
+      if (!existing) {
+        await createAssociateRecord(item);
+        added++;
+      } else {
+        const mergedName = (existing.name || '').trim() || item.name;
+        const mergedLogin = (existing.login || '').trim() || item.login;
+        if (mergedName !== (existing.name || '').trim() || mergedLogin !== (existing.login || '').trim()) {
+          await updateAssociateRecord(existing.id, { name: mergedName, login: mergedLogin });
+          updated++;
+        } else {
+          skipped++;
+        }
+      }
+    }
+    elAssocBulkTextarea.value = '';
+    if (elAssocBulkFile) elAssocBulkFile.value = '';
+    closeAssocBulkModal();
+    showToast(`Roster import: ${added} added, ${updated} updated, ${skipped} skipped`, false);
+  });
+}
+
+if (elBtnExportAssociatesCsv) {
+  elBtnExportAssociatesCsv.addEventListener('click', () => {
+    if (state.associates.length === 0) {
+      showToast('No associates in directory to export', false);
+      return;
+    }
+    const nowMs = Date.now();
+    const rows = [['Name', 'Login ID', 'Complete', 'Shoutouts', 'PPE Out/FollowUp', 'Active Warnings (14d)']];
+    state.associates.forEach((a) => {
+      const act = getAssociateActivitySummary(a, nowMs);
+      rows.push([
+        a.name || '',
+        a.login || '',
+        isAssociateIncomplete(a) ? 'No' : 'Yes',
+        act.shoutouts,
+        act.ppeOut,
+        act.activeWarnings,
+      ]);
+    });
+    const csvContent = '\uFEFF' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n');
+    triggerFileDownload(new Blob([csvContent], { type: 'text/csv;charset=utf-8;' }), `associates-directory-${getShiftDateKey()}.csv`);
+    showToast(`Exported ${state.associates.length} associates to CSV!`, false);
+  });
+}
+
 [elAssocName, elAssocLogin].forEach((input) => {
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
@@ -1905,6 +3670,34 @@ elBtnAssocIncompleteOnly.addEventListener('click', () => {
 });
 
 elAssocList.addEventListener('click', async (e) => {
+  const quickBtn = e.target.closest('[data-quick-log]');
+  if (quickBtn) {
+    const mode = quickBtn.getAttribute('data-quick-log');
+    const id = quickBtn.getAttribute('data-assoc-id');
+    const assoc = state.associates.find((a) => a.id === id);
+    if (!assoc) return;
+    const label = formatAssociateLabel(assoc);
+    if (mode === 'shoutout') {
+      switchHubTab('tab-shoutouts');
+      elSoAssociate.value = label;
+      elSoAssociateDropdown.classList.add('hidden');
+      elSoAssociate.focus();
+    } else if (mode === 'ppe') {
+      switchHubTab('tab-ppe');
+      elPpeAssociate.value = label;
+      elPpeAssociateDropdown.classList.add('hidden');
+      checkRepeatOffender(label);
+      elPpeAssociate.focus();
+    } else if (mode === 'warning') {
+      switchHubTab('tab-warnings');
+      elWarnAssociate.value = label;
+      elWarnAssociateDropdown.classList.add('hidden');
+      updateWarnAssociateAlert(label);
+      elWarnAssociate.focus();
+    }
+    return;
+  }
+
   const editBtn = e.target.closest('[data-edit-assoc]');
   if (editBtn) {
     const id = editBtn.getAttribute('data-edit-assoc');
@@ -1928,9 +3721,14 @@ elAssocList.addEventListener('click', async (e) => {
   if (delBtn) {
     const id = delBtn.getAttribute('data-delete-assoc');
     const assoc = state.associates.find((a) => a.id === id);
+    if (!assoc) return;
+    const backup = { name: assoc.name || '', login: assoc.login || '' };
     if (state.editingAssociateId === id) resetAssociateForm();
     await deleteAssociateRecord(id);
-    if (assoc) showToast(`Removed ${formatAssociateLabel(assoc)}`, false);
+    registerUndo(`Removed ${formatAssociateLabel(assoc)}`, async () => {
+      await createAssociateRecord(backup);
+      showToast(`Restored ${formatAssociateLabel(backup)}`, false);
+    });
   }
 });
 
@@ -2124,6 +3922,69 @@ function getActiveWarningsForAssociateInput(rawInput, nowMs = Date.now()) {
   };
 }
 
+function getEscalationGroupStatus(warnings) {
+  const list = Array.isArray(warnings) ? warnings : [];
+  let latestEscMs = 0;
+  let latestEscAt = null;
+  let latestEscTo = '';
+
+  list.forEach((w) => {
+    if (w && w.escalatedAt) {
+      const escMs = new Date(w.escalatedAt).getTime();
+      if (!Number.isNaN(escMs) && escMs >= latestEscMs) {
+        latestEscMs = escMs;
+        latestEscAt = w.escalatedAt;
+        latestEscTo = (w.escalatedTo || '').trim();
+      }
+    }
+  });
+
+  if (!latestEscMs) {
+    return {
+      isEscalated: false,
+      needsReEscalation: false,
+      escalatedAt: null,
+      escalatedTo: '',
+      newCountAfterEscalation: list.length,
+    };
+  }
+
+  const newAfter = list.filter((w) => {
+    if (!w || w.escalatedAt) return false;
+    const ts = new Date(w.timestamp || 0).getTime();
+    return !Number.isNaN(ts) && ts > latestEscMs;
+  }).length;
+
+  return {
+    isEscalated: newAfter === 0,
+    needsReEscalation: newAfter > 0,
+    escalatedAt: latestEscAt,
+    escalatedTo: latestEscTo,
+    newCountAfterEscalation: newAfter,
+  };
+}
+
+async function setWarningsEscalated(warnings, escalated = true, escalatedTo = '') {
+  const list = Array.isArray(warnings) ? warnings : [];
+  const nextAt = escalated ? new Date().toISOString() : null;
+  const nextTo = escalated ? String(escalatedTo || '').trim() : '';
+
+  for (const w of list) {
+    w.escalatedAt = nextAt;
+    w.escalatedTo = nextTo;
+    if (db && warningsColRef && warningsCloudEnabled && !String(w.id).startsWith('local-warn-')) {
+      try {
+        await updateDoc(doc(db, 'safetyWarnings', w.id), { escalatedAt: nextAt, escalatedTo: nextTo });
+      } catch (err) {
+        console.warn('Could not update escalation status in Firestore:', err);
+      }
+    }
+  }
+  saveLocalWarnings();
+  renderWarnings();
+  updateGlobalAlertIndicators();
+}
+
 function formatManagerEscalationReport(label, activeList) {
   const lines = [
     `⚠️ Safety Manager Escalation — ${label}`,
@@ -2137,10 +3998,11 @@ function formatManagerEscalationReport(label, activeList) {
   return lines.join('\n');
 }
 
-function openWarnAlertModal(label, activeList) {
+function openWarnAlertModal(label, activeList, key = '') {
   elWarnAlertAssociate.textContent = label;
   elWarnAlertCount.textContent = activeList.length;
   currentAlertReportText = formatManagerEscalationReport(label, activeList);
+  currentAlertAssociateKey = key || getAssociateCanonicalInfo(label).key;
 
   elWarnAlertDetails.innerHTML = activeList.map((w) => {
     const daysLeft = getWarningDaysRemaining(w);
@@ -2232,41 +4094,109 @@ function renderWarnings() {
 
   const escalations = [...byAssoc.values()]
     .filter((g) => g.warnings.length >= WARNING_ESCALATION_THRESHOLD)
-    .sort((a, b) => b.warnings.length - a.warnings.length || a.label.localeCompare(b.label));
+    .sort((a, b) => {
+      const aEsc = getEscalationGroupStatus(a.warnings).isEscalated ? 1 : 0;
+      const bEsc = getEscalationGroupStatus(b.warnings).isEscalated ? 1 : 0;
+      if (aEsc !== bEsc) return aEsc - bEsc;
+      return b.warnings.length - a.warnings.length || a.label.localeCompare(b.label);
+    });
 
-  // Metrics & Menu Badge
+  const unackCount = escalations.filter((g) => !getEscalationGroupStatus(g.warnings).isEscalated).length;
+
+  // Metrics & Menu Badges
   elWarnStatActive.textContent = activeWarnings.length;
-  elWarnStatAlerts.textContent = escalations.length;
+  elWarnStatAlerts.textContent = unackCount;
   elWarnStatExpired.textContent = expiredWarnings.length;
   elTabBadgeWarnings.textContent = activeWarnings.length;
-  elTabBadgeWarnings.className = escalations.length > 0
+  if (elQuickBadgeWarnings) elQuickBadgeWarnings.textContent = activeWarnings.length;
+
+  elTabBadgeWarnings.className = unackCount > 0
     ? 'px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-rose-500 text-white shrink-0'
     : 'px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-slate-200 text-slate-700 shrink-0';
+  if (elQuickBadgeWarnings) {
+    elQuickBadgeWarnings.className = unackCount > 0
+      ? 'px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-rose-500 text-white leading-none'
+      : 'px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-slate-200 text-slate-700 leading-none';
+  }
 
   // Manager Escalation Card
   elWarnEscalationCount.textContent = escalations.length;
   if (escalations.length > 0) {
     elWarnEscalationCard.classList.remove('hidden');
     elWarnEscalationList.innerHTML = escalations.map((group) => {
+      const esc = getEscalationGroupStatus(group.warnings);
       const breakdown = group.warnings
         .map((w) => `${escapeHtml(w.infraction)} <span class="text-rose-500 font-normal">(${escapeHtml(formatWarningDate(w.timestamp))})</span>`)
         .join(' &bull; ');
+
+      let statusLine = `<p class="text-[11px] font-semibold text-rose-900 leading-snug">Bring infractions to a manager's attention.</p>`;
+      let escBadge = `<span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-rose-600 text-white">${group.warnings.length} Active Warnings</span>`;
+      let rowBg = 'bg-rose-50/40';
+
+      if (esc.isEscalated) {
+        const who = esc.escalatedTo ? ` to ${esc.escalatedTo}` : '';
+        statusLine = `<p class="text-[11px] font-semibold text-emerald-700 leading-snug">✓ Escalated${escapeHtml(who)} on ${escapeHtml(formatWarningDate(esc.escalatedAt))}</p>`;
+        escBadge = `<span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-600 text-white">✓ Escalated (${group.warnings.length})</span>`;
+        rowBg = 'bg-emerald-50/30';
+      } else if (esc.needsReEscalation) {
+        statusLine = `<p class="text-[11px] font-bold text-amber-800 leading-snug">+${esc.newCountAfterEscalation} new warning since prior escalation — re-escalate to manager.</p>`;
+        escBadge = `<span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-500 text-slate-950">${group.warnings.length} Active &bull; New Infraction</span>`;
+        rowBg = 'bg-amber-50/40';
+      }
+
+      const escActionBtn = esc.isEscalated
+        ? `<button type="button" data-unmark-escalated="${escapeHtml(group.key)}" class="px-3 py-1.5 rounded-lg text-[11px] font-bold bg-slate-200 text-slate-700 hover:bg-slate-300 active:scale-95 transition">Unmark</button>`
+        : `<button type="button" data-mark-escalated="${escapeHtml(group.key)}" class="px-3 py-1.5 rounded-lg text-[11px] font-extrabold bg-emerald-600 text-white hover:bg-emerald-700 active:scale-95 transition">Mark Escalated</button>`;
+
       return `
-        <div class="p-3.5 bg-rose-50/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div class="p-3.5 ${rowBg} flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div class="min-w-0 space-y-1">
             <div class="flex items-center gap-2 flex-wrap">
               <span class="text-sm font-extrabold text-slate-900">${escapeHtml(group.label)}</span>
-              <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-rose-600 text-white">${group.warnings.length} Active Warnings</span>
+              ${escBadge}
             </div>
-            <p class="text-[11px] font-semibold text-rose-900 leading-snug">Bring infractions to a manager's attention.</p>
+            ${statusLine}
             <p class="text-[11px] font-semibold text-slate-600 leading-snug">${breakdown}</p>
           </div>
-          <button type="button" data-copy-escalation="${escapeHtml(group.key)}" class="shrink-0 self-start sm:self-center px-3 py-1.5 rounded-lg text-[11px] font-extrabold bg-amber-400 text-slate-950 hover:bg-amber-300 active:scale-95 transition">Copy for Manager</button>
+          <div class="flex items-center gap-1.5 shrink-0 self-start sm:self-center">
+            ${escActionBtn}
+            <button type="button" data-copy-escalation="${escapeHtml(group.key)}" class="px-3 py-1.5 rounded-lg text-[11px] font-extrabold bg-amber-400 text-slate-950 hover:bg-amber-300 active:scale-95 transition">Copy</button>
+          </div>
         </div>
       `;
     }).join('');
   } else {
     elWarnEscalationCard.classList.add('hidden');
+  }
+
+  // Top Active Infractions Horizontal Breakdown (#17)
+  if (elWarnBreakdownCard && elWarnBreakdownList) {
+    if (activeWarnings.length === 0) {
+      elWarnBreakdownCard.classList.add('hidden');
+      elWarnBreakdownList.innerHTML = '';
+    } else {
+      const counts = new Map();
+      activeWarnings.forEach((w) => {
+        const key = (w.infraction || 'Other').trim();
+        counts.set(key, (counts.get(key) || 0) + 1);
+      });
+      const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 6);
+      elWarnBreakdownCard.classList.remove('hidden');
+      elWarnBreakdownList.innerHTML = sorted.map(([label, count]) => {
+        const pct = Math.round((count / activeWarnings.length) * 100);
+        return `
+          <div class="space-y-1">
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span class="font-bold text-slate-700 truncate">${escapeHtml(label)}</span>
+              <span class="font-extrabold text-slate-900 shrink-0">${count} <span class="text-[10px] font-semibold text-slate-400">(${pct}%)</span></span>
+            </div>
+            <div class="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+              <div class="h-full rounded-full bg-rose-500 transition-all duration-300" style="width: ${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
   }
 
   // Filter Pills State
@@ -2331,6 +4261,10 @@ function renderWarnings() {
         }
       }
 
+      const escalatedBadge = w.escalatedAt
+        ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">Escalated${w.escalatedTo ? `: ${escapeHtml(w.escalatedTo)}` : ''}</span>`
+        : '';
+
       const statusPill = active
         ? `<span class="text-[11px] font-semibold text-amber-700">${daysLeft === 1 ? '1 day left' : `${daysLeft} days left`}</span>`
         : `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-200 text-slate-600">Expired (&gt;14d)</span>`;
@@ -2341,6 +4275,7 @@ function renderWarnings() {
             <div class="flex items-center gap-1.5 flex-wrap">
               <span class="text-sm font-extrabold text-slate-900">${escapeHtml(canonical.label)}</span>
               ${tallyBadge}
+              ${escalatedBadge}
               <span class="text-[11px] text-slate-400 font-medium">${escapeHtml(formatWarningDate(w.timestamp))}</span>
             </div>
             <div class="flex items-center gap-2 flex-wrap">
@@ -2358,6 +4293,7 @@ function renderWarnings() {
   }
 
   updateWarnAssociateAlert(elWarnAssociate.value);
+  updateGlobalAlertIndicators();
 }
 
 function resetWarningInfractionChips() {
@@ -2367,6 +4303,8 @@ function resetWarningInfractionChips() {
     const dot = chip.querySelector('.warn-chip-dot');
     if (dot) dot.className = 'w-2 h-2 rounded-full bg-slate-300 shrink-0 warn-chip-dot';
   });
+  if (elWarnCustomInfractionWrap) elWarnCustomInfractionWrap.classList.add('hidden');
+  if (elWarnCustomInfraction) elWarnCustomInfraction.value = '';
 }
 
 elWarnInfractionChips.addEventListener('click', (e) => {
@@ -2378,13 +4316,25 @@ elWarnInfractionChips.addEventListener('click', (e) => {
   chip.className = 'warn-chip selected min-h-[42px] px-3 py-2 rounded-xl text-xs font-bold border border-rose-700 bg-rose-600 text-white shadow-sm active:scale-[0.98] transition text-left flex items-center gap-2';
   const dot = chip.querySelector('.warn-chip-dot');
   if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-300 shrink-0 warn-chip-dot';
+  if (val === '__custom__' && elWarnCustomInfractionWrap) {
+    elWarnCustomInfractionWrap.classList.remove('hidden');
+    if (elWarnCustomInfraction) elWarnCustomInfraction.focus();
+  }
 });
 
 elWarnAssociate.addEventListener('input', (e) => updateWarnAssociateAlert(e.target.value));
 
 elBtnSaveWarning.addEventListener('click', async () => {
   const rawAssociate = elWarnAssociate.value.trim();
-  const infraction = state.selectedWarningInfraction;
+  let infraction = state.selectedWarningInfraction;
+  if (infraction === '__custom__') {
+    infraction = elWarnCustomInfraction ? elWarnCustomInfraction.value.trim() : '';
+    if (!infraction) {
+      showToast('Enter the custom infraction description first', false);
+      if (elWarnCustomInfraction) elWarnCustomInfraction.focus();
+      return;
+    }
+  }
   const note = elWarnNote.value.trim();
 
   if (!rawAssociate) {
@@ -2404,6 +4354,8 @@ elBtnSaveWarning.addEventListener('click', async () => {
     note,
     shiftDate: getShiftDateKey(),
     timestamp: new Date().toISOString(),
+    escalatedAt: null,
+    escalatedTo: '',
   };
 
   elWarnAssociate.value = '';
@@ -2414,11 +4366,12 @@ elBtnSaveWarning.addEventListener('click', async () => {
 
   await createWarningRecord(entry);
 
+  const canonical = getAssociateCanonicalInfo(associate);
   const { label: canonicalLabel, warnings: activeList } = getActiveWarningsForAssociateInput(associate);
   const addedNote = added ? ' (added to Associates)' : '';
 
   if (activeList.length >= WARNING_ESCALATION_THRESHOLD) {
-    openWarnAlertModal(canonicalLabel || associate, activeList);
+    openWarnAlertModal(canonicalLabel || associate, activeList, canonical.key);
     showToast(`Manager Alert: ${canonicalLabel || associate} has ${activeList.length} active warnings!`, false);
   } else {
     showToast(`Logged warning (${activeList.length}/${WARNING_ESCALATION_THRESHOLD} active) for ${associate}${addedNote}`, false);
@@ -2440,22 +4393,76 @@ elBtnClearWarnSearch.addEventListener('click', () => {
 });
 
 elWarnEscalationList.addEventListener('click', async (e) => {
-  const btn = e.target.closest('[data-copy-escalation]');
-  if (!btn) return;
-  const key = btn.getAttribute('data-copy-escalation');
-  const group = getActiveWarningsByAssociate().get(key);
-  if (!group) return;
-  const text = formatManagerEscalationReport(group.label, group.warnings);
-  if (await copyTextToClipboard(text)) showToast(`Copied manager escalation for ${group.label}!`, false);
-  else openSummaryModal(text);
+  const copyBtn = e.target.closest('[data-copy-escalation]');
+  if (copyBtn) {
+    const key = copyBtn.getAttribute('data-copy-escalation');
+    const group = getActiveWarningsByAssociate().get(key);
+    if (!group) return;
+    const text = formatManagerEscalationReport(group.label, group.warnings);
+    if (await copyTextToClipboard(text)) showToast(`Copied manager escalation for ${group.label}!`, false);
+    else openSummaryModal(text);
+    return;
+  }
+
+  const markBtn = e.target.closest('[data-mark-escalated]');
+  if (markBtn) {
+    const key = markBtn.getAttribute('data-mark-escalated');
+    const group = getActiveWarningsByAssociate().get(key);
+    if (!group) return;
+    openConfirmModal({
+      title: `Escalate ${group.label}?`,
+      message: `Mark ${group.warnings.length} active warnings as Escalated to a Manager.`,
+      confirmLabel: 'Mark Escalated',
+      confirmTone: 'emerald',
+      showInput: true,
+      inputLabel: 'Manager Name / AM (Optional)',
+      inputPlaceholder: 'e.g., AM Mike / Ops Desk',
+      onConfirm: async (managerName) => {
+        await setWarningsEscalated(group.warnings, true, managerName);
+        showToast(`Marked ${group.label} escalated to manager`, false);
+      },
+    });
+    return;
+  }
+
+  const unmarkBtn = e.target.closest('[data-unmark-escalated]');
+  if (unmarkBtn) {
+    const key = unmarkBtn.getAttribute('data-unmark-escalated');
+    const group = getActiveWarningsByAssociate().get(key);
+    if (!group) return;
+    const prevStates = group.warnings.map((w) => ({ id: w.id, escalatedAt: w.escalatedAt || null, escalatedTo: w.escalatedTo || '' }));
+    await setWarningsEscalated(group.warnings, false, '');
+    registerUndo(`Unmarked manager escalation for ${group.label}`, async () => {
+      for (const ps of prevStates) {
+        const w = state.warnings.find((x) => x.id === ps.id);
+        if (w) {
+          w.escalatedAt = ps.escalatedAt;
+          w.escalatedTo = ps.escalatedTo;
+          if (db && warningsColRef && warningsCloudEnabled && !String(w.id).startsWith('local-warn-')) {
+            await updateDoc(doc(db, 'safetyWarnings', w.id), { escalatedAt: ps.escalatedAt, escalatedTo: ps.escalatedTo });
+          }
+        }
+      }
+      saveLocalWarnings();
+      renderWarnings();
+      showToast('Escalation status restored', false);
+    });
+  }
 });
 
 elWarnLogList.addEventListener('click', async (e) => {
   const btn = e.target.closest('[data-delete-warn]');
   if (!btn) return;
   const id = btn.getAttribute('data-delete-warn');
+  const existing = state.warnings.find((w) => w.id === id);
+  if (!existing) return;
+  const backup = JSON.parse(JSON.stringify(existing));
   await deleteWarningRecord(id);
-  showToast('Warning removed', false);
+  registerUndo('Warning removed', async () => {
+    const { id: _oldId, ...fields } = backup;
+    await createWarningRecord(fields);
+    showToast('Warning restored', false);
+  });
 });
 
 elBtnCopyWarnings.addEventListener('click', async () => {
@@ -2475,8 +4482,9 @@ elBtnCopyWarnings.addEventListener('click', async () => {
   if (escalations.length > 0) {
     lines.push('\n⚠️ Manager Attention Needed (3+ Active Warnings):');
     escalations.forEach((g) => {
+      const esc = getEscalationGroupStatus(g.warnings);
       const list = g.warnings.map((w) => `${w.infraction} (${formatWarningDate(w.timestamp)})`).join(', ');
-      lines.push(`• ${g.label} (${g.warnings.length} warnings) — ${list}`);
+      lines.push(`• ${g.label} (${g.warnings.length} warnings${esc.isEscalated ? ' — Escalated' : ''}) — ${list}`);
     });
   }
   lines.push('\nRecent Active Warnings:');
@@ -2489,11 +4497,63 @@ elBtnCopyWarnings.addEventListener('click', async () => {
   else openSummaryModal(text);
 });
 
+if (elBtnExportWarningsCsv) {
+  elBtnExportWarningsCsv.addEventListener('click', () => {
+    if (state.warnings.length === 0) {
+      showToast('No warnings logged to export', false);
+      return;
+    }
+    const nowMs = Date.now();
+    const rows = [['Associate', 'Infraction', 'Logged At', 'Shift Date', 'Status', 'Days Left', 'Escalated At', 'Escalated To', 'Note']];
+    state.warnings.forEach((w) => {
+      const active = isWarningActive(w, nowMs);
+      const label = getAssociateCanonicalInfo(w.associate).label;
+      rows.push([
+        label,
+        w.infraction || '',
+        w.timestamp || '',
+        w.shiftDate || '',
+        active ? 'Active' : 'Expired',
+        active ? getWarningDaysRemaining(w, nowMs) : 0,
+        w.escalatedAt || '',
+        w.escalatedTo || '',
+        w.note || '',
+      ]);
+    });
+    const csvContent = '\uFEFF' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n');
+    triggerFileDownload(new Blob([csvContent], { type: 'text/csv;charset=utf-8;' }), `safety-warnings-${getShiftDateKey()}.csv`);
+    showToast(`Exported ${state.warnings.length} warning(s) to CSV!`, false);
+  });
+}
+
 elBtnCopyWarnAlert.addEventListener('click', async () => {
   if (!currentAlertReportText) return;
   if (await copyTextToClipboard(currentAlertReportText)) showToast('Manager escalation copied for Slack!', false);
   else openSummaryModal(currentAlertReportText);
 });
+if (elBtnMarkWarnAlertEscalated) {
+  elBtnMarkWarnAlertEscalated.addEventListener('click', () => {
+    const group = getActiveWarningsByAssociate().get(currentAlertAssociateKey);
+    if (!group) {
+      closeWarnAlertModal();
+      return;
+    }
+    openConfirmModal({
+      title: `Escalate ${group.label}?`,
+      message: `Mark ${group.warnings.length} active warnings as Escalated to a Manager.`,
+      confirmLabel: 'Mark Escalated',
+      confirmTone: 'emerald',
+      showInput: true,
+      inputLabel: 'Manager Name / AM (Optional)',
+      inputPlaceholder: 'e.g., AM Mike / Ops Desk',
+      onConfirm: async (managerName) => {
+        await setWarningsEscalated(group.warnings, true, managerName);
+        closeWarnAlertModal();
+        showToast(`Marked ${group.label} escalated to manager`, false);
+      },
+    });
+  });
+}
 elBtnCloseWarnAlert.addEventListener('click', closeWarnAlertModal);
 elWarnAlertModal.addEventListener('click', (e) => {
   if (e.target === elWarnAlertModal) closeWarnAlertModal();
@@ -2958,9 +5018,13 @@ function renderAuditDashboard() {
   elAuditSubBags.className = zipTheme.subText;
   elAuditSubBags.textContent = m.zipPct !== null ? `${m.zipPct}%` : '--%';
 
-  // Hamburger Menu Grade Badge
+  // Hamburger Menu Grade Badge & Quick Tab Badge
   elTabBadgeAudit.textContent = m.overallGrade;
   elTabBadgeAudit.className = overallTheme.badge;
+  if (elQuickBadgeAudit) {
+    elQuickBadgeAudit.textContent = m.overallGrade;
+    elQuickBadgeAudit.className = overallTheme.badge.replace('shrink-0', 'leading-none');
+  }
 
   // Quick Breakdown Counts
   elAuditStatDirty.textContent = m.cleanNo;
@@ -2970,6 +5034,9 @@ function renderAuditDashboard() {
   elAuditStatPartial.textContent = m.partialZipCount;
   elAuditStatOpen.textContent = m.openZipCount;
   elAuditIssuesCount.textContent = m.issueAisles;
+  if (elAuditUncheckedCount) {
+    elAuditUncheckedCount.textContent = String(Math.max(0, m.totalAisles - m.auditedAisles));
+  }
 
   // Live Comparison vs Last Saved Shift
   const latestSaved = state.auditHistory.find((entry) => entry.overallPct !== null && entry.overallPct !== undefined);
@@ -3006,6 +5073,8 @@ function renderAuditSubTabs() {
   elAuditHistoryCountBadge.className = isHistory
     ? 'px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-400 text-slate-950'
     : 'px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-slate-200 text-slate-700';
+
+  renderBottomDock();
 }
 
 function renderAuditFilterBar() {
@@ -3018,10 +5087,17 @@ function renderAuditFilterBar() {
     return `<button type="button" data-audit-cluster="${opt}" class="${classes}">${opt === 'ALL' ? 'All' : opt}</button>`;
   }).join('');
 
+  if (elBtnAuditUncheckedOnly) {
+    elBtnAuditUncheckedOnly.setAttribute('aria-pressed', String(state.auditUncheckedOnly));
+    elBtnAuditUncheckedOnly.className = state.auditUncheckedOnly
+      ? 'flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition active:scale-95 bg-slate-900 text-white border-slate-900 shadow-sm'
+      : 'flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition active:scale-95 bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200';
+  }
+
   elBtnAuditIssuesOnly.setAttribute('aria-pressed', String(state.auditIssuesOnly));
   elBtnAuditIssuesOnly.className = state.auditIssuesOnly
-    ? 'shrink-0 w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition active:scale-95 bg-amber-500 text-slate-950 border-amber-600 shadow-sm'
-    : 'shrink-0 w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition active:scale-95 bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200';
+    ? 'flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition active:scale-95 bg-amber-500 text-slate-950 border-amber-600 shadow-sm'
+    : 'flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition active:scale-95 bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200';
 }
 
 function buildAuditAisleRowHTML(aisle) {
@@ -3030,6 +5106,7 @@ function buildAuditAisleRowHTML(aisle) {
   const grade = scoreToLetterGrade(score);
   const issue = hasAuditAisleIssue(s);
   const checked = isAuditAisleChecked(s);
+  const isAllPass = s.clean === 'yes' && s.bagsTidy === 'tidy' && s.bagsZipped === 'all';
 
   let borderClass = 'border-l-slate-300';
   let rowBgClass = 'bg-white';
@@ -3058,6 +5135,10 @@ function buildAuditAisleRowHTML(aisle) {
   const zipPartialCls = s.bagsZipped === 'partial' ? 'bg-amber-500 text-slate-950 border-amber-600 shadow-sm' : btnIdle;
   const zipOpenCls = s.bagsZipped === 'open' ? 'bg-rose-600 text-white border-rose-700 shadow-sm' : btnIdle;
 
+  const passBtnCls = isAllPass
+    ? 'bg-emerald-600 text-white border-emerald-700 shadow-sm'
+    : 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100';
+
   return `
     <div class="border-l-[6px] ${borderClass} ${rowBgClass} px-3 py-3 space-y-2.5 border-b border-slate-100 last:border-b-0 transition-colors">
       <div class="flex items-center justify-between gap-2">
@@ -3065,7 +5146,10 @@ function buildAuditAisleRowHTML(aisle) {
           <span class="text-sm sm:text-base font-extrabold tracking-tight text-slate-900">${aisle.label}</span>
           ${gradeBadge}
         </div>
-        ${issue ? '<span class="text-[10px] font-bold text-rose-600 uppercase tracking-wider">Needs Attention</span>' : ''}
+        <div class="flex items-center gap-2 shrink-0">
+          ${issue ? '<span class="text-[10px] font-bold text-rose-600 uppercase tracking-wider">Needs Attention</span>' : ''}
+          <button type="button" data-audit-action="pass-aisle" data-key="${aisle.key}" class="px-2.5 py-1 rounded-lg border text-[11px] font-extrabold transition active:scale-95 ${passBtnCls}">✓ Pass</button>
+        </div>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -3103,19 +5187,23 @@ function buildAuditAisleRowHTML(aisle) {
 
 function renderAuditClusters() {
   const visibleClusters = CLUSTERS.filter((c) => state.auditCluster === 'ALL' || state.auditCluster === c.id);
+  const filteringActive = state.auditIssuesOnly || state.auditUncheckedOnly;
   let renderedSections = 0;
   const htmlParts = [];
 
   visibleClusters.forEach((cluster) => {
-    const filteredAisles = state.auditIssuesOnly
-      ? cluster.aisles.filter((a) => hasAuditAisleIssue(getAuditAisleState(a.key)))
-      : cluster.aisles;
-    if (state.auditIssuesOnly && filteredAisles.length === 0) return;
+    let filteredAisles = cluster.aisles;
+    if (state.auditIssuesOnly) {
+      filteredAisles = cluster.aisles.filter((a) => hasAuditAisleIssue(getAuditAisleState(a.key)));
+    } else if (state.auditUncheckedOnly) {
+      filteredAisles = cluster.aisles.filter((a) => !isAuditAisleChecked(getAuditAisleState(a.key)));
+    }
+    if (filteringActive && filteredAisles.length === 0) return;
     renderedSections++;
 
     const cm = calculateAuditMetrics(cluster.id);
     const gradeTheme = getGradeTheme(cm.overallGrade);
-    const isCollapsed = Boolean(state.auditCollapsed[cluster.id]) && !state.auditIssuesOnly;
+    const isCollapsed = Boolean(state.auditCollapsed[cluster.id]) && !filteringActive;
 
     const gradePill = cm.overallGrade !== '--'
       ? `<span class="px-2.5 py-1 rounded-lg text-xs font-extrabold ${gradeTheme.pill}">Grade ${cm.overallGrade}</span>`
@@ -3144,6 +5232,15 @@ function renderAuditClusters() {
 
   elAuditClustersContainer.innerHTML = htmlParts.join('');
   elAuditEmptyState.classList.toggle('hidden', renderedSections !== 0);
+  if (renderedSections === 0 && elAuditEmptyTitle && elAuditEmptySub) {
+    if (state.auditUncheckedOnly) {
+      elAuditEmptyTitle.textContent = 'All Aisles Checked!';
+      elAuditEmptySub.textContent = 'Every aisle in this view has been graded.';
+    } else {
+      elAuditEmptyTitle.textContent = 'No Issues Found!';
+      elAuditEmptySub.textContent = 'No aisles match your current Issues Only filter.';
+    }
+  }
 }
 
 function renderAuditTrendChart(entries) {
@@ -3451,6 +5548,7 @@ function renderAuditAll() {
   renderAuditFilterBar();
   renderAuditClusters();
   renderAuditHistory();
+  renderBottomDock();
 }
 
 // -----------------------------------------------------------------------
@@ -4176,6 +6274,7 @@ function downloadAuditHistoryCsv() {
 }
 
 function openAuditExportModal(payload) {
+  currentExportMode = 'audit';
   currentAuditExportPayload = payload;
   elAuditExportModalTitle.textContent = payload.source === 'history'
     ? `Audit Scorecard — ${formatAuditDateLabel(payload.shiftDate, true)}`
@@ -4220,11 +6319,13 @@ async function copyAuditGraphicToClipboard() {
     }
   }
 
-  const filename = `end-of-stow-audit-${currentAuditExportPayload.shiftDate}.png`;
+  const prefix = currentExportMode === 'stow' ? 'stow-tracker' : 'end-of-stow-audit';
+  const shareTitle = currentExportMode === 'stow' ? 'Stow Cart & Jiffy Bin Scorecard' : 'End-of-Stow Audit Scorecard';
+  const filename = `${prefix}-${currentAuditExportPayload.shiftDate}.png`;
   const file = new File([blob], filename, { type: 'image/png' });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     try {
-      await navigator.share({ files: [file], title: 'End-of-Stow Audit Scorecard' });
+      await navigator.share({ files: [file], title: shareTitle });
       return;
     } catch (err) {}
   }
@@ -4237,10 +6338,11 @@ async function downloadAuditScorecardPng() {
   if (!currentAuditExportPayload) return;
   const blob = await getAuditCanvasPngBlob();
   if (!blob) return;
+  const prefix = currentExportMode === 'stow' ? 'stow-tracker' : 'end-of-stow-audit';
   const suffix = currentAuditExportPayload.shiftLabel
     ? `-${currentAuditExportPayload.shiftLabel.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
     : '';
-  triggerFileDownload(blob, `end-of-stow-audit-${currentAuditExportPayload.shiftDate}${suffix}.png`);
+  triggerFileDownload(blob, `${prefix}-${currentAuditExportPayload.shiftDate}${suffix}.png`);
   showToast('Scorecard PNG downloaded!', false);
 }
 
@@ -4318,10 +6420,9 @@ elBtnConfirmAuditSave.addEventListener('click', async () => {
   await saveAuditHistory();
 
   const shouldReset = elAuditSaveResetAfter.checked;
+  let prevAudit = null;
   if (shouldReset) {
-    previousAuditSnapshot = JSON.parse(JSON.stringify(state.auditAisles));
-    previousAuditHistorySnapshot = null;
-    previousAislesSnapshot = null;
+    prevAudit = JSON.parse(JSON.stringify(state.auditAisles));
     state.auditAisles = {};
     await saveAuditState();
   }
@@ -4329,12 +6430,16 @@ elBtnConfirmAuditSave.addEventListener('click', async () => {
   closeAuditSaveModal();
   state.auditSubTab = 'history';
   renderAuditAll();
-  showToast(
-    shouldReset
-      ? `Saved Grade ${record.overallGrade} (${record.overallPct}%) & cleared checklist!`
-      : `Saved shift grade ${record.overallGrade} (${record.overallPct}%) to History!`,
-    shouldReset
-  );
+  if (shouldReset) {
+    registerUndo(`Saved Grade ${record.overallGrade} (${record.overallPct}%) & cleared checklist!`, async () => {
+      state.auditAisles = prevAudit;
+      await saveAuditState();
+      renderAuditAll();
+      showToast('Floor audit checklist restored', false);
+    });
+  } else {
+    showToast(`Saved shift grade ${record.overallGrade} (${record.overallPct}%) to History!`, false);
+  }
 });
 
 elBtnExportAuditHistoryCsv.addEventListener('click', downloadAuditHistoryCsv);
@@ -4352,13 +6457,16 @@ elAuditHistoryList.addEventListener('click', async (e) => {
   } else if (action === 'csv') {
     downloadAuditShiftCsv(buildExportPayloadFromRecord(record));
   } else if (action === 'delete') {
-    previousAuditHistorySnapshot = JSON.parse(JSON.stringify(state.auditHistory));
-    previousAuditSnapshot = null;
-    previousAislesSnapshot = null;
+    const prevHistory = JSON.parse(JSON.stringify(state.auditHistory));
     state.auditHistory = state.auditHistory.filter((entry) => entry.id !== id);
     await saveAuditHistory();
     renderAuditAll();
-    showToast('Saved shift removed from history', true);
+    registerUndo('Saved shift removed from history', async () => {
+      state.auditHistory = prevHistory;
+      await saveAuditHistory();
+      renderAuditAll();
+      showToast('Saved shift restored', false);
+    });
   }
 });
 
@@ -4369,14 +6477,24 @@ elAuditClusterPills.addEventListener('click', (e) => {
   renderAuditAll();
 });
 
+if (elBtnAuditUncheckedOnly) {
+  elBtnAuditUncheckedOnly.addEventListener('click', () => {
+    state.auditUncheckedOnly = !state.auditUncheckedOnly;
+    if (state.auditUncheckedOnly) state.auditIssuesOnly = false;
+    renderAuditAll();
+  });
+}
+
 elBtnAuditIssuesOnly.addEventListener('click', () => {
   state.auditIssuesOnly = !state.auditIssuesOnly;
+  if (state.auditIssuesOnly) state.auditUncheckedOnly = false;
   renderAuditAll();
 });
 
 elBtnAuditClearFilters.addEventListener('click', () => {
   state.auditCluster = 'ALL';
   state.auditIssuesOnly = false;
+  state.auditUncheckedOnly = false;
   renderAuditAll();
 });
 
@@ -4396,15 +6514,32 @@ elAuditClustersContainer.addEventListener('click', (e) => {
     const cid = target.getAttribute('data-cluster');
     const cluster = CLUSTERS.find((c) => c.id === cid);
     if (!cluster) return;
-    previousAuditSnapshot = JSON.parse(JSON.stringify(state.auditAisles));
-    previousAuditHistorySnapshot = null;
-    previousAislesSnapshot = null;
+    const prevAudit = JSON.parse(JSON.stringify(state.auditAisles));
     cluster.aisles.forEach((a) => {
       state.auditAisles[a.key] = { clean: 'yes', bagsTidy: 'tidy', bagsZipped: 'all' };
     });
     saveAuditState();
     renderAuditAll();
-    return showToast(`Cluster ${cid} marked Clean + Tidy + All Zipped`, true);
+    return registerUndo(`Cluster ${cid} marked Clean + Tidy + All Zipped`, () => {
+      state.auditAisles = prevAudit;
+      saveAuditState();
+      renderAuditAll();
+      showToast('Cluster bulk fill undone', false);
+    });
+  }
+
+  if (action === 'pass-aisle') {
+    const key = target.getAttribute('data-key');
+    if (!key) return;
+    const cur = getAuditAisleState(key);
+    if (cur.clean === 'yes' && cur.bagsTidy === 'tidy' && cur.bagsZipped === 'all') {
+      delete state.auditAisles[key];
+    } else {
+      state.auditAisles[key] = { clean: 'yes', bagsTidy: 'tidy', bagsZipped: 'all' };
+    }
+    saveAuditState();
+    renderAuditAll();
+    return;
   }
 
   const key = target.getAttribute('data-key');
@@ -4432,12 +6567,17 @@ elAuditExportModal.addEventListener('click', (e) => {
 elBtnAuditCopyGraphic.addEventListener('click', copyAuditGraphicToClipboard);
 elBtnAuditDownloadPng.addEventListener('click', downloadAuditScorecardPng);
 elBtnAuditDownloadCsv.addEventListener('click', () => {
-  if (currentAuditExportPayload) downloadAuditShiftCsv(currentAuditExportPayload);
+  if (!currentAuditExportPayload) return;
+  if (currentExportMode === 'stow') downloadStowCsv(currentAuditExportPayload);
+  else downloadAuditShiftCsv(currentAuditExportPayload);
 });
 elBtnAuditCopyCompactText.addEventListener('click', async () => {
   if (!currentAuditExportPayload) return;
-  const text = generateAuditCompactSlackText(currentAuditExportPayload);
-  if (await copyTextToClipboard(text)) showToast('Compact Slack summary copied!', false);
+  const text = currentExportMode === 'stow'
+    ? generateShiftSummary()
+    : generateAuditCompactSlackText(currentAuditExportPayload);
+  const label = currentExportMode === 'stow' ? 'Stow summary copied for Slack!' : 'Compact Slack summary copied!';
+  if (await copyTextToClipboard(text)) showToast(label, false);
   else openSummaryModal(text);
 });
 
@@ -4453,19 +6593,37 @@ elBtnResetAudit.addEventListener('click', () => {
     showToast('Audit is already empty', false);
     return;
   }
-  previousAuditSnapshot = JSON.parse(JSON.stringify(state.auditAisles));
-  previousAuditHistorySnapshot = null;
-  previousAislesSnapshot = null;
-  state.auditAisles = {};
-  saveAuditState();
-  renderAuditAll();
-  showToast('End-of-Stow audit reset', true);
+  openConfirmModal({
+    title: 'Reset End-of-Stow Audit?',
+    message: 'Save your shift grades to History before clearing, or reset the checklist right now (Undo available right after).',
+    confirmLabel: 'Reset Without Saving',
+    confirmTone: 'danger',
+    secondaryLabel: 'Save Shift First',
+    onSecondary: () => {
+      openAuditSaveModal();
+      elAuditSaveResetAfter.checked = true;
+    },
+    onConfirm: () => {
+      const prevAudit = JSON.parse(JSON.stringify(state.auditAisles));
+      state.auditAisles = {};
+      saveAuditState();
+      renderAuditAll();
+      registerUndo('End-of-Stow audit reset', () => {
+        state.auditAisles = prevAudit;
+        saveAuditState();
+        renderAuditAll();
+        showToast('Floor audit restored', false);
+      });
+    },
+  });
 });
 
 // -----------------------------------------------------------------------
 // 12. INITIALIZATION
 // -----------------------------------------------------------------------
 loadLocalState();
+loadLocalShoutouts();
+loadLocalPpe();
 loadLocalAssociates();
 loadLocalWarnings();
 loadLocalAudit();
