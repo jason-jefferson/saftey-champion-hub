@@ -59,6 +59,8 @@ const SHIFT_ROLLOVER_MS = 18 * 60 * 60 * 1000;
 const WARNING_WINDOW_DAYS = 14;
 const WARNING_WINDOW_MS = WARNING_WINDOW_DAYS * 24 * 60 * 60 * 1000;
 const WARNING_ESCALATION_THRESHOLD = 3;
+const AUDIT_WEIGHTS = { zip: 0.45, tidy: 0.35, clean: 0.20 };
+const AUDIT_PARTIAL_ZIP_SCORE = 60;
 
 CLUSTERS.forEach((cluster) => {
   cluster.aisles = [];
@@ -4602,12 +4604,126 @@ async function saveAuditState(syncToCloud = true) {
   }
 }
 
+function recalculateAuditHistoryEntry(entry) {
+  if (!entry || typeof entry !== 'object') return entry;
+
+  if (typeof entry.aislesEncoded === 'string' && entry.aislesEncoded.length >= 3) {
+    const aislesMap = decodeAuditAisles(entry.aislesEncoded);
+    if (Object.keys(aislesMap).length > 0) {
+      const m = calculateAuditMetrics(null, aislesMap);
+      const clusterGrades = {};
+      CLUSTERS.forEach((c) => {
+        const cm = calculateAuditMetrics(c.id, aislesMap);
+        clusterGrades[c.id] = {
+          grade: cm.overallGrade,
+          pct: cm.overallPct,
+          cleanPct: cm.cleanPct,
+          tidyPct: cm.tidyPct,
+          zipPct: cm.zipPct,
+          audited: cm.auditedAisles,
+          total: cm.totalAisles,
+          issues: cm.issueAisles,
+        };
+      });
+
+      return {
+        ...entry,
+        totalAisles: m.totalAisles,
+        auditedAisles: m.auditedAisles,
+        issueAisles: m.issueAisles,
+        overallPct: m.overallPct,
+        overallGrade: m.overallGrade,
+        cleanPct: m.cleanPct,
+        cleanGrade: m.cleanGrade,
+        cleanYes: m.cleanYes,
+        cleanNo: m.cleanNo,
+        cleanChecked: m.cleanChecked,
+        tidyChecked: m.tidyChecked,
+        tidyPct: m.tidyPct,
+        tidyGrade: m.tidyGrade,
+        tidyCount: m.tidyCount,
+        messyCount: m.messyCount,
+        zipChecked: m.zipChecked,
+        zipPct: m.zipPct,
+        zipGrade: m.zipGrade,
+        bagPct: m.zipPct,
+        bagGrade: m.zipGrade,
+        allZipCount: m.allZipCount,
+        partialZipCount: m.partialZipCount,
+        openZipCount: m.openZipCount,
+        clusterGrades,
+      };
+    }
+  }
+
+  const cleanChecked = entry.cleanChecked ?? ((entry.cleanYes || 0) + (entry.cleanNo || 0));
+  const cleanPct = entry.cleanPct !== undefined
+    ? entry.cleanPct
+    : (cleanChecked > 0 ? Math.round(((entry.cleanYes || 0) / cleanChecked) * 100) : null);
+  const cleanGrade = scoreToLetterGrade(cleanPct);
+
+  const tidyChecked = entry.tidyChecked ?? ((entry.tidyCount || 0) + (entry.messyCount || 0));
+  const tidyPct = entry.tidyPct !== undefined
+    ? entry.tidyPct
+    : (tidyChecked > 0 ? Math.round(((entry.tidyCount || 0) / tidyChecked) * 100) : null);
+  const tidyGrade = scoreToLetterGrade(tidyPct);
+
+  const hasZipCounts = entry.allZipCount !== undefined || entry.partialZipCount !== undefined || entry.openZipCount !== undefined;
+  const zipChecked = entry.zipChecked ?? ((entry.allZipCount || 0) + (entry.partialZipCount || 0) + (entry.openZipCount || 0));
+  const zipPct = (hasZipCounts && zipChecked > 0)
+    ? Math.round((((entry.allZipCount || 0) * 100) + ((entry.partialZipCount || 0) * AUDIT_PARTIAL_ZIP_SCORE)) / zipChecked)
+    : (entry.zipPct ?? entry.bagPct ?? null);
+  const zipGrade = scoreToLetterGrade(zipPct);
+
+  const weightedOverall = computeWeightedAuditScore({ cleanPct, tidyPct, zipPct });
+  const overallPct = weightedOverall !== null ? weightedOverall : (entry.overallPct ?? null);
+  const overallGrade = overallPct !== null ? scoreToLetterGrade(overallPct) : (entry.overallGrade ?? '--');
+
+  let clusterGrades = entry.clusterGrades;
+  if (clusterGrades && typeof clusterGrades === 'object') {
+    clusterGrades = { ...clusterGrades };
+    Object.keys(clusterGrades).forEach((cid) => {
+      const cg = clusterGrades[cid];
+      if (!cg || typeof cg !== 'object') return;
+      const cWeighted = computeWeightedAuditScore({
+        cleanPct: cg.cleanPct ?? null,
+        tidyPct: cg.tidyPct ?? null,
+        zipPct: cg.zipPct ?? null,
+      });
+      if (cWeighted !== null) {
+        clusterGrades[cid] = {
+          ...cg,
+          pct: cWeighted,
+          grade: scoreToLetterGrade(cWeighted),
+        };
+      }
+    });
+  }
+
+  return {
+    ...entry,
+    cleanPct,
+    cleanGrade,
+    tidyPct,
+    tidyGrade,
+    zipPct,
+    zipGrade,
+    bagPct: zipPct,
+    bagGrade: zipGrade,
+    overallPct,
+    overallGrade,
+    clusterGrades,
+  };
+}
+
 function sortAuditHistoryEntries(entries) {
-  return [...(Array.isArray(entries) ? entries : [])].sort((a, b) => {
-    const dateCmp = String(b.shiftDate || '').localeCompare(String(a.shiftDate || ''));
-    if (dateCmp !== 0) return dateCmp;
-    return String(b.savedAt || '').localeCompare(String(a.savedAt || ''));
-  });
+  return [...(Array.isArray(entries) ? entries : [])]
+    .map(recalculateAuditHistoryEntry)
+    .sort((a, b) => {
+      const dateCmp = String(b.shiftDate || '').localeCompare(String(a.shiftDate || ''));
+      if (dateCmp !== 0) return dateCmp;
+      return String(b.savedAt || '').localeCompare(String(a.savedAt || ''));
+    });
 }
 
 function loadLocalAuditHistory() {
@@ -4780,26 +4896,39 @@ function getGradeCanvasColors(letter) {
   }
 }
 
+function computeWeightedAuditScore({ cleanPct = null, tidyPct = null, zipPct = null }) {
+  let weightedSum = 0;
+  let weightTotal = 0;
+
+  if (cleanPct !== null) {
+    weightedSum += cleanPct * AUDIT_WEIGHTS.clean;
+    weightTotal += AUDIT_WEIGHTS.clean;
+  }
+  if (tidyPct !== null) {
+    weightedSum += tidyPct * AUDIT_WEIGHTS.tidy;
+    weightTotal += AUDIT_WEIGHTS.tidy;
+  }
+  if (zipPct !== null) {
+    weightedSum += zipPct * AUDIT_WEIGHTS.zip;
+    weightTotal += AUDIT_WEIGHTS.zip;
+  }
+
+  if (weightTotal <= 0) return null;
+  return Math.round(weightedSum / weightTotal);
+}
+
 function getAuditZipScore(s) {
   if (s.bagsZipped === 'all') return 100;
-  if (s.bagsZipped === 'partial') return 50;
+  if (s.bagsZipped === 'partial') return AUDIT_PARTIAL_ZIP_SCORE;
   if (s.bagsZipped === 'open') return 0;
   return null;
 }
 
 function getAuditAisleScore(s) {
-  const scores = [];
-  if (s.clean === 'yes') scores.push(100);
-  else if (s.clean === 'no') scores.push(0);
-
-  if (s.bagsTidy === 'tidy') scores.push(100);
-  else if (s.bagsTidy === 'messy') scores.push(0);
-
-  const zipScore = getAuditZipScore(s);
-  if (zipScore !== null) scores.push(zipScore);
-
-  if (scores.length === 0) return null;
-  return Math.round(scores.reduce((sum, val) => sum + val, 0) / scores.length);
+  const cleanPct = s.clean === 'yes' ? 100 : (s.clean === 'no' ? 0 : null);
+  const tidyPct = s.bagsTidy === 'tidy' ? 100 : (s.bagsTidy === 'messy' ? 0 : null);
+  const zipPct = getAuditZipScore(s);
+  return computeWeightedAuditScore({ cleanPct, tidyPct, zipPct });
 }
 
 function calculateAuditMetrics(clusterFilter = null, aislesMap = state.auditAisles) {
@@ -4842,10 +4971,7 @@ function calculateAuditMetrics(clusterFilter = null, aislesMap = state.auditAisl
   const tidyPct = tidyChecked > 0 ? Math.round((tidyCount / tidyChecked) * 100) : null;
   const zipPct = zipChecked > 0 ? Math.round(zipScoreSum / zipChecked) : null;
 
-  const availablePcts = [cleanPct, tidyPct, zipPct].filter((v) => v !== null);
-  const overallPct = availablePcts.length > 0
-    ? Math.round(availablePcts.reduce((sum, v) => sum + v, 0) / availablePcts.length)
-    : null;
+  const overallPct = computeWeightedAuditScore({ cleanPct, tidyPct, zipPct });
 
   const cleanGrade = scoreToLetterGrade(cleanPct);
   const tidyGrade = scoreToLetterGrade(tidyPct);
@@ -4972,7 +5098,7 @@ function getAuditEntrySubScores(entry) {
   const zipPct = entry.zipPct !== undefined
     ? entry.zipPct
     : (zipChecked > 0
-      ? Math.round((((entry.allZipCount || 0) * 100) + ((entry.partialZipCount || 0) * 50)) / zipChecked)
+      ? Math.round((((entry.allZipCount || 0) * 100) + ((entry.partialZipCount || 0) * AUDIT_PARTIAL_ZIP_SCORE)) / zipChecked)
       : (entry.bagPct ?? null));
   const zipGrade = entry.zipGrade || scoreToLetterGrade(zipPct);
 
@@ -5886,19 +6012,19 @@ function renderAuditScorecardCanvas(payload) {
       sub: m.overallPct !== null ? `${m.auditedAisles}/${m.totalAisles} aisles graded` : 'No aisles audited',
     },
     {
-      label: 'CLEAN AISLES',
+      label: 'CLEAN AISLES (20%)',
       grade: m.cleanGrade,
       pct: m.cleanPct,
       sub: `${m.cleanYes}/${m.cleanChecked} clean • ${m.cleanNo} dirty`,
     },
     {
-      label: 'BAG TIDINESS',
+      label: 'BAG TIDINESS (35%)',
       grade: m.tidyGrade,
       pct: m.tidyPct,
       sub: `${m.tidyCount}/${m.tidyChecked} tidy • ${m.messyCount} messy`,
     },
     {
-      label: 'BAG ZIPPING',
+      label: 'BAG ZIPPING (45%)',
       grade: m.zipGrade,
       pct: m.zipPct,
       sub: `All: ${m.allZipCount} • Part: ${m.partialZipCount} • Open: ${m.openZipCount}`,
@@ -6113,10 +6239,10 @@ function renderAuditScorecardCanvas(payload) {
   ctx.stroke();
 
   ctx.fillStyle = '#64748b';
-  ctx.font = `600 11px ${FONT}`;
-  ctx.fillText('Safety Champion Hub  •  End-of-Stow Floor Audit', PAD, footerY + 26);
+  ctx.font = `600 10.5px ${FONT}`;
+  ctx.fillText('Weights: Zip 45% • Tidy 35% • Clean 20% (Partial = 60%)', PAD, footerY + 26);
 
-  const scaleLegend = 'Grade Scale:  A ≥90%   B ≥80%   C ≥70%   D ≥60%   F <60%';
+  const scaleLegend = 'Scale: A ≥90%  B ≥80%  C ≥70%  D ≥60%  F <60%';
   const lw = ctx.measureText(scaleLegend).width;
   ctx.fillText(scaleLegend, W - PAD - lw, footerY + 26);
 
@@ -6147,6 +6273,7 @@ function downloadAuditShiftCsv(payload) {
   const rows = [
     ['End-of-Stow Audit Report'],
     ['Shift Date', payload.shiftDate, 'Shift / Cycle', payload.shiftLabel || '—', 'Audited Aisles', `${m.auditedAisles}/${m.totalAisles}`],
+    ['Weights', 'Bag Zipping 45% | Bag Tidiness 35% | Clean Aisles 20% | Partial Zip 60%'],
     [
       'Overall Grade', m.overallGrade, 'Overall %', m.overallPct !== null ? `${m.overallPct}%` : '--',
       'Clean Grade', m.cleanGrade, 'Clean %', m.cleanPct !== null ? `${m.cleanPct}%` : '--',
