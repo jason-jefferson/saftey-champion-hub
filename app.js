@@ -434,6 +434,7 @@ const elBtnDockStowMissing = document.getElementById('btn-dock-stow-missing');
 const elDockStowMissingCount = document.getElementById('dock-stow-missing-count');
 const elBtnDockStowExport = document.getElementById('btn-dock-stow-export');
 const elBtnDockScrollTopStow = document.getElementById('btn-dock-scroll-top-stow');
+const elBtnDockScrollBottomStow = document.getElementById('btn-dock-scroll-bottom-stow');
 
 const elDockAuditPanel = document.getElementById('dock-audit-panel');
 const elDockAuditCardOverall = document.getElementById('dock-audit-card-overall');
@@ -461,6 +462,7 @@ const elDockAuditIssuesCount = document.getElementById('dock-audit-issues-count'
 const elBtnDockAuditSave = document.getElementById('btn-dock-audit-save');
 const elBtnDockAuditExport = document.getElementById('btn-dock-audit-export');
 const elBtnDockScrollTopAudit = document.getElementById('btn-dock-scroll-top-audit');
+const elBtnDockScrollBottomAudit = document.getElementById('btn-dock-scroll-bottom-audit');
 
 const elBtnDockToggle = document.getElementById('btn-dock-toggle');
 const elDockBarStow = document.getElementById('dock-bar-stow');
@@ -801,6 +803,7 @@ function renderBottomDock() {
   const isOpen = Boolean(state.bottomDockOpen);
   if (elDockExpandedPanel) elDockExpandedPanel.classList.toggle('hidden', !isOpen);
   if (elBtnDockToggle) elBtnDockToggle.setAttribute('aria-expanded', String(isOpen));
+  if (elBtnDockTogglePill) elBtnDockTogglePill.setAttribute('aria-expanded', String(isOpen));
   if (elDockToggleLabel) elDockToggleLabel.textContent = isOpen ? 'Hide' : 'Preview';
   if (elDockChevron) elDockChevron.classList.toggle('rotate-180', isOpen);
 
@@ -869,8 +872,8 @@ function renderBottomDock() {
     if (elBtnDockBarQuickFilter) {
       elBtnDockBarQuickFilter.setAttribute('aria-pressed', String(state.missingOnly));
       elBtnDockBarQuickFilter.className = state.missingOnly
-        ? 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 bg-amber-500 text-slate-950 border-amber-600 shadow-sm'
-        : 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200';
+        ? 'inline-flex items-center gap-1 min-h-[40px] px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 bg-amber-500 text-slate-950 border-amber-600 shadow-sm'
+        : 'inline-flex items-center gap-1 min-h-[40px] px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200';
     }
     if (elDockBarQuickFilterLabel) elDockBarQuickFilterLabel.textContent = 'Missing';
     if (elDockBarQuickFilterCount) {
@@ -960,8 +963,8 @@ function renderBottomDock() {
   if (elBtnDockBarQuickFilter) {
     elBtnDockBarQuickFilter.setAttribute('aria-pressed', String(state.auditUncheckedOnly));
     elBtnDockBarQuickFilter.className = state.auditUncheckedOnly
-      ? 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 bg-slate-900 text-white border-slate-900 shadow-sm'
-      : 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200';
+      ? 'inline-flex items-center gap-1 min-h-[40px] px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 bg-slate-900 text-white border-slate-900 shadow-sm'
+      : 'inline-flex items-center gap-1 min-h-[40px] px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200';
   }
   if (elDockBarQuickFilterLabel) elDockBarQuickFilterLabel.textContent = 'Unchecked';
   if (elDockBarQuickFilterCount) {
@@ -1016,10 +1019,22 @@ if (elBtnDockStowExport) {
   });
 }
 
+function scrollToPageBottom() {
+  const maxY = Math.max(
+    document.body ? document.body.scrollHeight : 0,
+    document.documentElement ? document.documentElement.scrollHeight : 0
+  );
+  window.scrollTo({ top: maxY, behavior: 'smooth' });
+}
+
 if (elBtnDockScrollTopStow) {
   elBtnDockScrollTopStow.addEventListener('click', () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
+}
+
+if (elBtnDockScrollBottomStow) {
+  elBtnDockScrollBottomStow.addEventListener('click', scrollToPageBottom);
 }
 
 if (elDockAuditClusters) {
@@ -1068,6 +1083,10 @@ if (elBtnDockScrollTopAudit) {
   elBtnDockScrollTopAudit.addEventListener('click', () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
+}
+
+if (elBtnDockScrollBottomAudit) {
+  elBtnDockScrollBottomAudit.addEventListener('click', scrollToPageBottom);
 }
 
 elBtnMenuToggle.addEventListener('click', openMenu);
@@ -1289,7 +1308,7 @@ function generateShiftHandoffReport() {
     CLUSTERS.forEach((cluster) => {
       cluster.aisles.forEach((aisle) => {
         const s = getAisleState(aisle.key);
-        if (cluster.required && !s.cart && !s.declined) missingCartList.push(aisle.label);
+        if (cluster.required && !s.cart) missingCartList.push(aisle.label);
         if (s.cart && !s.bin) missingBinList.push(aisle.label);
       });
     });
@@ -1313,7 +1332,7 @@ function generateShiftHandoffReport() {
           const tags = [];
           if (s.clean === 'no') tags.push('Dirty');
           if (s.bagsTidy === 'messy') tags.push('Messy');
-          if (s.bagsZipped === 'partial') tags.push('Partial');
+          if (s.bagsZipped === 'partial') tags.push('Some');
           if (s.bagsZipped === 'open') tags.push('Open');
           issueLabels.push(`${aisle.label} (${tags.join('/')})`);
         }
@@ -2624,46 +2643,33 @@ if (elBtnExportSoCsv) {
 // 8. TAB 1: STOW TRACKER LOGIC & RENDERING
 // -----------------------------------------------------------------------
 function getAisleState(key) {
-  return state.aisles[key] || { cart: false, bin: false, declined: false };
+  return state.aisles[key] || { cart: false, bin: false };
 }
 
 function isAisleMissing(aisle) {
   const s = getAisleState(aisle.key);
-  return (aisle.required && !s.cart && !s.declined) || (s.cart && !s.bin);
+  return (aisle.required && !s.cart) || (s.cart && !s.bin);
 }
 
 function applyStowAisleAction(currentState, action) {
   const cur = {
     cart: Boolean(currentState && currentState.cart),
     bin: Boolean(currentState && currentState.bin),
-    declined: Boolean(currentState && currentState.declined),
   };
   if (action === 'toggle-ready') {
-    if (cur.cart && cur.bin && !cur.declined) {
-      return { cart: false, bin: false, declined: false };
+    if (cur.cart && cur.bin) {
+      return { cart: false, bin: false };
     }
-    return { cart: true, bin: true, declined: false };
+    return { cart: true, bin: true };
   }
   if (action === 'toggle-cart') {
     cur.cart = !cur.cart;
-    if (cur.cart) cur.declined = false;
-    else cur.bin = false;
+    if (!cur.cart) cur.bin = false;
     return cur;
   }
   if (action === 'toggle-bin') {
     cur.bin = !cur.bin;
-    if (cur.bin) {
-      cur.cart = true;
-      cur.declined = false;
-    }
-    return cur;
-  }
-  if (action === 'toggle-declined') {
-    cur.declined = !cur.declined;
-    if (cur.declined) {
-      cur.cart = false;
-      cur.bin = false;
-    }
+    if (cur.bin) cur.cart = true;
     return cur;
   }
   return cur;
@@ -2676,8 +2682,8 @@ function calculateMetrics() {
       const s = getAisleState(aisle.key);
       if (cluster.required) {
         totalRequired++;
-        if ((s.cart && s.bin) || s.declined) requiredCompliant++;
-        if (!s.cart && !s.declined) missingCarts++;
+        if (s.cart && s.bin) requiredCompliant++;
+        if (!s.cart) missingCarts++;
       } else if (s.cart) extraP2bCarts++;
       if (s.cart && !s.bin) missingBins++;
     });
@@ -2688,18 +2694,14 @@ function calculateMetrics() {
 function buildStowExportPayload() {
   const m = calculateMetrics();
   const pct = m.totalRequired > 0 ? Math.round((m.requiredCompliant / m.totalRequired) * 100) : 0;
-  const missingCartList = [], missingBinList = [], declinedList = [], p2bExtraList = [];
+  const missingCartList = [], missingBinList = [], p2bExtraList = [];
   const clusterStats = CLUSTERS.map((cluster) => {
-    let ready = 0, missingCart = 0, missingBin = 0, extra = 0, declined = 0;
+    let ready = 0, missingCart = 0, missingBin = 0, extra = 0;
     const issues = [];
     cluster.aisles.forEach((aisle) => {
       const s = getAisleState(aisle.key);
       if (cluster.required) {
-        if (s.declined) {
-          declined++;
-          ready++;
-          declinedList.push(aisle.label);
-        } else if (s.cart && s.bin) {
+        if (s.cart && s.bin) {
           ready++;
         } else if (!s.cart) {
           missingCart++;
@@ -2726,7 +2728,6 @@ function buildStowExportPayload() {
       ready,
       missingCart,
       missingBin,
-      declined,
       extra,
       pct: clusterPct,
       issues,
@@ -2739,7 +2740,6 @@ function buildStowExportPayload() {
     metrics: { ...m, pct },
     missingCartList,
     missingBinList,
-    declinedList,
     p2bExtraList,
     clusterStats,
   };
@@ -2754,7 +2754,6 @@ function generateShiftSummary() {
     `Compliance: *${m.requiredCompliant}/${m.totalRequired} (${m.pct}%)* | Extra P2B: *${m.extraP2bCarts}*`,
     `• Missing Carts (${p.missingCartList.length}): ${fmt(p.missingCartList)}`,
     `• Missing Jiffy Bins (${p.missingBinList.length}): ${fmt(p.missingBinList)}`,
-    `• Opt-Out (${p.declinedList.length}): ${fmt(p.declinedList)}`,
     `• P2B Extra (B & A) (${p.p2bExtraList.length}): ${fmt(p.p2bExtraList)}`,
   ].join('\n');
 }
@@ -2953,22 +2952,21 @@ function downloadStowCsv(payload) {
     ['Stow Cart & Jiffy Bin Report'],
     ['Shift Date', payload.shiftDate, 'Generated', payload.generatedAt, 'Required Ready', `${m.requiredCompliant}/${m.totalRequired}`, 'Compliance %', `${m.pct}%`, 'Missing Carts', m.missingCarts, 'Missing Bins', m.missingBins, 'Extra P2B', m.extraP2bCarts],
     [],
-    ['Cluster', 'Aisle', 'Required', 'Stow Cart', 'Jiffy Bin', 'Declined', 'Status'],
+    ['Cluster', 'Aisle', 'Required', 'Stow Cart', 'Jiffy Bin', 'Status'],
   ];
   CLUSTERS.forEach((cluster) => {
     cluster.aisles.forEach((aisle) => {
       const s = getAisleState(aisle.key);
       let status = 'Ready';
       if (cluster.required) {
-        if (s.declined) status = 'Declined';
-        else if (!s.cart) status = 'Needs Cart';
+        if (!s.cart) status = 'Needs Cart';
         else if (!s.bin) status = 'Needs Bin';
       } else {
         if (s.cart && s.bin) status = 'Extra Ready';
         else if (s.cart && !s.bin) status = 'Needs Bin';
         else status = 'Optional';
       }
-      rows.push([cluster.id, aisle.label, cluster.required ? 'Yes' : 'P2B', s.cart ? 'Yes' : 'No', s.bin ? 'Yes' : 'No', s.declined ? 'Yes' : 'No', status]);
+      rows.push([cluster.id, aisle.label, cluster.required ? 'Yes' : 'P2B', s.cart ? 'Yes' : 'No', s.bin ? 'Yes' : 'No', status]);
     });
   });
   const csvContent = '\uFEFF' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n');
@@ -3033,12 +3031,11 @@ function renderFilterBar() {
 function buildAisleRowHTML(aisle) {
   const s = getAisleState(aisle.key);
   const needsBin = s.cart && !s.bin;
-  const isReady = Boolean(s.cart && s.bin && !s.declined);
+  const isReady = Boolean(s.cart && s.bin);
   let borderClass = 'border-l-slate-300', rowBgClass = 'bg-white', statusSubtext = '';
 
   if (aisle.required) {
-    if (s.declined) { borderClass = 'border-l-emerald-500'; rowBgClass = 'bg-slate-50/90'; statusSubtext = '<span class="text-[11px] font-semibold text-purple-700 bg-purple-100/80 px-1.5 py-0.5 rounded-md">Opt-Out</span>'; }
-    else if (s.cart && s.bin) { borderClass = 'border-l-emerald-500'; rowBgClass = 'bg-emerald-50/25'; statusSubtext = '<span class="text-[11px] font-semibold text-emerald-700">Ready</span>'; }
+    if (s.cart && s.bin) { borderClass = 'border-l-emerald-500'; rowBgClass = 'bg-emerald-50/25'; statusSubtext = '<span class="text-[11px] font-semibold text-emerald-700">Ready</span>'; }
     else if (needsBin) { borderClass = 'border-l-amber-500'; rowBgClass = 'bg-amber-50/40'; statusSubtext = '<span class="text-[11px] font-bold text-amber-700">Needs Bin</span>'; }
     else { borderClass = 'border-l-rose-500'; statusSubtext = '<span class="text-[11px] font-semibold text-rose-600">Needs Cart</span>'; }
   } else {
@@ -3049,23 +3046,22 @@ function buildAisleRowHTML(aisle) {
 
   const readyBtnClass = isReady
     ? 'bg-emerald-600 text-white border-emerald-700 shadow-sm'
-    : 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100';
+    : 'bg-slate-50 text-slate-600 border-slate-300 hover:bg-slate-100';
+  const readyBtnLabel = isReady ? '✓ Ready' : 'Ready';
   const cartBtnClass = s.cart ? 'bg-emerald-600 text-white border-emerald-700 shadow-sm' : 'bg-slate-50 text-slate-600 border-slate-300 hover:bg-slate-100';
   const binBtnClass = s.bin ? 'bg-teal-600 text-white border-teal-700 shadow-sm' : (needsBin ? 'bg-amber-50 text-amber-900 border-2 border-amber-500 shadow-xs ring-2 ring-amber-200/70' : 'bg-slate-50 text-slate-600 border-slate-300 hover:bg-slate-100');
-  const readyBtnHTML = `<button type="button" data-action="toggle-ready" data-key="${aisle.key}" class="min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl border text-xs font-extrabold inline-flex items-center justify-center gap-1 transition active:scale-95 ${readyBtnClass}"><span>✓ Ready</span></button>`;
-  const declinedBtnHTML = aisle.required ? `<button type="button" data-action="toggle-declined" data-key="${aisle.key}" class="min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1 transition active:scale-95 ${s.declined ? 'bg-purple-600 text-white border-purple-700 shadow-sm' : 'bg-slate-50 text-slate-500 border-slate-300 hover:bg-slate-100'}"><span>Declined</span></button>` : '';
+  const readyBtnHTML = `<button type="button" data-action="toggle-ready" data-key="${aisle.key}" class="min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl border text-xs font-extrabold inline-flex items-center justify-center gap-1 transition active:scale-95 ${readyBtnClass}"><span>${readyBtnLabel}</span></button>`;
 
   return `
     <div class="border-l-[6px] ${borderClass} ${rowBgClass} px-3 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-slate-100 last:border-b-0 transition-colors">
       <div class="flex items-center justify-between sm:justify-start gap-2.5 min-w-[115px]">
-        <span class="text-sm sm:text-base font-extrabold tracking-tight ${s.declined ? 'text-slate-500' : 'text-slate-900'}">${aisle.label}</span>
+        <span class="text-sm sm:text-base font-extrabold tracking-tight text-slate-900">${aisle.label}</span>
         ${statusSubtext}
       </div>
-      <div class="grid ${aisle.required ? 'grid-cols-2' : 'grid-cols-3'} sm:flex items-center gap-2 w-full sm:w-auto">
+      <div class="grid grid-cols-3 sm:flex items-center gap-2 w-full sm:w-auto">
         ${readyBtnHTML}
         <button type="button" data-action="toggle-cart" data-key="${aisle.key}" class="min-h-[44px] px-2.5 sm:px-3.5 py-2 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 transition active:scale-95 ${cartBtnClass}"><span>Cart</span></button>
         <button type="button" data-action="toggle-bin" data-key="${aisle.key}" class="min-h-[44px] px-2.5 sm:px-3.5 py-2 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 transition active:scale-95 ${binBtnClass}"><span>Jiffy Bin</span></button>
-        ${declinedBtnHTML}
       </div>
     </div>
   `;
@@ -3085,7 +3081,7 @@ function renderClusters() {
     let readyCount = 0, extraCartsCount = 0, clusterMissingBins = 0;
     cluster.aisles.forEach((a) => {
       const s = getAisleState(a.key);
-      if (cluster.required) { if ((s.cart && s.bin) || s.declined) readyCount++; }
+      if (cluster.required) { if (s.cart && s.bin) readyCount++; }
       else if (s.cart) extraCartsCount++;
       if (s.cart && !s.bin) clusterMissingBins++;
     });
@@ -3150,7 +3146,7 @@ elClustersContainer.addEventListener('click', (e) => {
     const cluster = CLUSTERS.find((c) => c.id === cid);
     if (!cluster) return;
     const prevAisles = JSON.parse(JSON.stringify(state.aisles));
-    cluster.aisles.forEach((a) => { if (!getAisleState(a.key).declined) state.aisles[a.key] = { cart: true, bin: true, declined: false }; });
+    cluster.aisles.forEach((a) => { state.aisles[a.key] = { cart: true, bin: true }; });
     saveState();
     renderAll();
     return registerUndo(`Cluster ${cid} marked Cart + Bin`, () => {
@@ -3175,7 +3171,7 @@ elBtnResetShift.addEventListener('click', () => {
   }
   openConfirmModal({
     title: 'Reset Entire Shift?',
-    message: 'This clears all Cart, Jiffy Bin, and Declined statuses across Clusters G → A for a fresh shift. You can tap Undo right after if needed.',
+    message: 'This clears all Cart and Jiffy Bin statuses across Clusters G → A for a fresh shift. You can tap Undo right after if needed.',
     confirmLabel: 'Yes, Reset Shift',
     confirmTone: 'danger',
     onConfirm: () => {
@@ -5016,7 +5012,7 @@ function getAuditIssueGroups(aislesMap = state.auditAisles) {
       const tags = [];
       if (s.clean === 'no') tags.push('Dirty');
       if (s.bagsTidy === 'messy') tags.push('Messy');
-      if (s.bagsZipped === 'partial') tags.push('Partial');
+      if (s.bagsZipped === 'partial') tags.push('Some');
       if (s.bagsZipped === 'open') tags.push('Open');
       const score = getAuditAisleScore(s);
       items.push({
@@ -5301,8 +5297,8 @@ function buildAuditAisleRowHTML(aisle) {
         <div class="space-y-1">
           <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-500">Bag Zipping</span>
           <div class="grid grid-cols-3 gap-1">
-            <button type="button" data-audit-action="bagsZipped" data-audit-val="all" data-key="${aisle.key}" class="${btnBase} px-1.5 ${zipAllCls}">All</button>
-            <button type="button" data-audit-action="bagsZipped" data-audit-val="partial" data-key="${aisle.key}" class="${btnBase} px-1.5 ${zipPartialCls}">Partial</button>
+            <button type="button" data-audit-action="bagsZipped" data-audit-val="all" data-key="${aisle.key}" class="${btnBase} px-1.5 ${zipAllCls}">Zipped</button>
+            <button type="button" data-audit-action="bagsZipped" data-audit-val="partial" data-key="${aisle.key}" class="${btnBase} px-1.5 ${zipPartialCls}">Some</button>
             <button type="button" data-audit-action="bagsZipped" data-audit-val="open" data-key="${aisle.key}" class="${btnBase} px-1.5 ${zipOpenCls}">Open</button>
           </div>
         </div>
@@ -5443,12 +5439,11 @@ function renderAuditTrendChart(entries) {
   const dotsAndLabels = recent.map((entry, i) => {
     const x = toX(i);
     const y = toY(entry.overallPct);
-    const c = getGradeCanvasColors(entry.overallGrade);
     const shortDate = formatAuditDateLabel(entry.shiftDate, false);
     const labelY = Math.max(12, y - 10);
     return `
       <g>
-        <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5" fill="${c.pillBg}" stroke="#ffffff" stroke-width="2" />
+        <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5" fill="#3b82f6" stroke="#ffffff" stroke-width="2" />
         <text x="${x.toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="middle" font-size="10" font-weight="800" class="audit-chart-val">${entry.overallPct}%</text>
         <text x="${x.toFixed(1)}" y="${(H - 12).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="700" class="audit-chart-label">${escapeHtml(shortDate)}</text>
       </g>
@@ -5459,16 +5454,16 @@ function renderAuditTrendChart(entries) {
     <svg viewBox="0 0 ${W} ${H}" class="w-full min-w-[440px] h-auto block" role="img" aria-label="Shift grade score trend chart">
       <defs>
         <linearGradient id="auditTrendGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#6366f1" stop-opacity="0.22" />
-          <stop offset="100%" stop-color="#6366f1" stop-opacity="0.01" />
+          <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.22" />
+          <stop offset="100%" stop-color="#3b82f6" stop-opacity="0.01" />
         </linearGradient>
       </defs>
       ${gridLines}
       ${areaPath}
-      ${cleanPts.length >= 2 ? `<polyline fill="none" stroke="#10b981" stroke-width="1.6" stroke-dasharray="3 2" opacity="0.75" points="${cleanPts.join(' ')}" />` : ''}
-      ${tidyPts.length >= 2 ? `<polyline fill="none" stroke="#14b8a6" stroke-width="1.6" stroke-dasharray="3 2" opacity="0.75" points="${tidyPts.join(' ')}" />` : ''}
-      ${zipPts.length >= 2 ? `<polyline fill="none" stroke="#0ea5e9" stroke-width="1.6" stroke-dasharray="3 2" opacity="0.75" points="${zipPts.join(' ')}" />` : ''}
-      ${overallPts.length >= 2 ? `<polyline fill="none" stroke="#6366f1" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" points="${overallPts.join(' ')}" />` : ''}
+      ${cleanPts.length >= 2 ? `<polyline fill="none" stroke="#f59e0b" stroke-width="1.8" stroke-dasharray="3 2" opacity="0.9" points="${cleanPts.join(' ')}" />` : ''}
+      ${tidyPts.length >= 2 ? `<polyline fill="none" stroke="#a855f7" stroke-width="1.8" stroke-dasharray="3 2" opacity="0.9" points="${tidyPts.join(' ')}" />` : ''}
+      ${zipPts.length >= 2 ? `<polyline fill="none" stroke="#f43f5e" stroke-width="1.8" stroke-dasharray="3 2" opacity="0.9" points="${zipPts.join(' ')}" />` : ''}
+      ${overallPts.length >= 2 ? `<polyline fill="none" stroke="#3b82f6" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" points="${overallPts.join(' ')}" />` : ''}
       ${dotsAndLabels}
     </svg>
   `;
@@ -5657,7 +5652,7 @@ function renderAuditHistory() {
             <span class="px-2 py-0.5 rounded-lg border ${pillColor(cleanTheme)}">Clean: ${escapeHtml(entry.cleanGrade)} (${entry.cleanPct !== null ? `${entry.cleanPct}%` : '--'})</span>
             <span class="px-2 py-0.5 rounded-lg border ${pillColor(tidyTheme)}">Tidiness: ${escapeHtml(sub.tidyGrade)} (${sub.tidyPct !== null ? `${sub.tidyPct}%` : '--'})</span>
             <span class="px-2 py-0.5 rounded-lg border ${pillColor(zipTheme)}">Zipping: ${escapeHtml(sub.zipGrade)} (${sub.zipPct !== null ? `${sub.zipPct}%` : '--'})</span>
-            <span class="px-2 py-0.5 rounded-lg bg-slate-50 text-slate-600 border border-slate-200">Dirty: ${entry.cleanNo || 0} &bull; Messy: ${entry.messyCount || 0} &bull; Partial: ${entry.partialZipCount || 0} &bull; Open: ${entry.openZipCount || 0}</span>
+            <span class="px-2 py-0.5 rounded-lg bg-slate-50 text-slate-600 border border-slate-200">Dirty: ${entry.cleanNo || 0} &bull; Messy: ${entry.messyCount || 0} &bull; Some: ${entry.partialZipCount || 0} &bull; Open: ${entry.openZipCount || 0}</span>
           </div>
 
           ${clusterBadges ? `<div class="flex flex-wrap items-center gap-1.5">${clusterBadges}</div>` : ''}
@@ -5813,7 +5808,7 @@ function generateAuditCompactSlackText(payload) {
   if (m.issueAisles === 0) {
     lines.push('*Issues:* None ✅');
   } else {
-    lines.push(`*Issues (${m.issueAisles} aisles):* Dirty: ${m.cleanNo} | Messy: ${m.messyCount} | Partial: ${m.partialZipCount} | Open: ${m.openZipCount}`);
+    lines.push(`*Issues (${m.issueAisles} aisles):* Dirty: ${m.cleanNo} | Messy: ${m.messyCount} | Some: ${m.partialZipCount} | Open: ${m.openZipCount}`);
     payload.issueGroups.forEach((grp) => {
       const shown = grp.items.slice(0, 8).map((it) => `${it.pairLabel} (${it.tags.join('/')})`).join(', ');
       const extra = grp.items.length > 8 ? ` +${grp.items.length - 8} more` : '';
@@ -6027,7 +6022,7 @@ function renderAuditScorecardCanvas(payload) {
       label: 'BAG ZIPPING (45%)',
       grade: m.zipGrade,
       pct: m.zipPct,
-      sub: `All: ${m.allZipCount} • Part: ${m.partialZipCount} • Open: ${m.openZipCount}`,
+      sub: `Zipped: ${m.allZipCount} • Some: ${m.partialZipCount} • Open: ${m.openZipCount}`,
     },
   ];
 
@@ -6144,7 +6139,7 @@ function renderAuditScorecardCanvas(payload) {
   const counters = [
     { label: 'Dirty Floor', val: m.cleanNo, bg: '#fff1f2', border: '#fecdd3', text: '#be123c' },
     { label: 'Bags Not Tidy', val: m.messyCount, bg: '#fffbeb', border: '#fde68a', text: '#b45309' },
-    { label: 'Partial Zip', val: m.partialZipCount, bg: '#fffbeb', border: '#fde68a', text: '#b45309' },
+    { label: 'Some Zipped', val: m.partialZipCount, bg: '#fffbeb', border: '#fde68a', text: '#b45309' },
     { label: 'Open Bags', val: m.openZipCount, bg: '#fff1f2', border: '#fecdd3', text: '#be123c' },
   ];
   const cntGap = 12;
@@ -6240,7 +6235,7 @@ function renderAuditScorecardCanvas(payload) {
 
   ctx.fillStyle = '#64748b';
   ctx.font = `600 10.5px ${FONT}`;
-  ctx.fillText('Weights: Zip 45% • Tidy 35% • Clean 20% (Partial = 60%)', PAD, footerY + 26);
+  ctx.fillText('Weights: Zip 45% • Tidy 35% • Clean 20% (Some = 60%)', PAD, footerY + 26);
 
   const scaleLegend = 'Scale: A ≥90%  B ≥80%  C ≥70%  D ≥60%  F <60%';
   const lw = ctx.measureText(scaleLegend).width;
@@ -6273,14 +6268,14 @@ function downloadAuditShiftCsv(payload) {
   const rows = [
     ['End-of-Stow Audit Report'],
     ['Shift Date', payload.shiftDate, 'Shift / Cycle', payload.shiftLabel || '—', 'Audited Aisles', `${m.auditedAisles}/${m.totalAisles}`],
-    ['Weights', 'Bag Zipping 45% | Bag Tidiness 35% | Clean Aisles 20% | Partial Zip 60%'],
+    ['Weights', 'Bag Zipping 45% | Bag Tidiness 35% | Clean Aisles 20% | Some = 60%'],
     [
       'Overall Grade', m.overallGrade, 'Overall %', m.overallPct !== null ? `${m.overallPct}%` : '--',
       'Clean Grade', m.cleanGrade, 'Clean %', m.cleanPct !== null ? `${m.cleanPct}%` : '--',
       'Bag Tidiness Grade', m.tidyGrade, 'Bag Tidiness %', m.tidyPct !== null ? `${m.tidyPct}%` : '--',
       'Bag Zipping Grade', m.zipGrade, 'Bag Zipping %', m.zipPct !== null ? `${m.zipPct}%` : '--',
     ],
-    ['Dirty Floor', m.cleanNo, 'Bags Tidy', m.tidyCount, 'Bags Not Tidy', m.messyCount, 'All Zipped', m.allZipCount, 'Partial Zip', m.partialZipCount, 'Open Bags', m.openZipCount],
+    ['Dirty Floor', m.cleanNo, 'Bags Tidy', m.tidyCount, 'Bags Not Tidy', m.messyCount, 'Zipped', m.allZipCount, 'Some Zipped', m.partialZipCount, 'Open Bags', m.openZipCount],
   ];
 
   if (payload.note) {
@@ -6314,7 +6309,7 @@ function downloadAuditShiftCsv(payload) {
       const grade = scoreToLetterGrade(score);
       const cleanTxt = s.clean === 'yes' ? 'Yes' : (s.clean === 'no' ? 'No (Dirty)' : 'Unchecked');
       const tidyTxt = s.bagsTidy === 'tidy' ? 'Tidy' : (s.bagsTidy === 'messy' ? 'Not Tidy' : 'Unchecked');
-      const zipTxt = s.bagsZipped === 'all' ? 'All Zipped' : (s.bagsZipped === 'partial' ? 'Partial' : (s.bagsZipped === 'open' ? 'Open' : 'Unchecked'));
+      const zipTxt = s.bagsZipped === 'all' ? 'Zipped' : (s.bagsZipped === 'partial' ? 'Some' : (s.bagsZipped === 'open' ? 'Open' : 'Unchecked'));
       rows.push([
         cluster.id,
         aisle.label,
@@ -6358,7 +6353,7 @@ function downloadAuditHistoryCsv() {
     'Issue Aisles',
     'Dirty Floor',
     'Bags Not Tidy',
-    'Partial Zip',
+    'Some Zipped',
     'Open Bags',
     ...CLUSTERS.flatMap((c) => [`Cluster ${c.id} Grade`, `Cluster ${c.id} %`]),
     'Notes',
@@ -6647,7 +6642,7 @@ elAuditClustersContainer.addEventListener('click', (e) => {
     });
     saveAuditState();
     renderAuditAll();
-    return registerUndo(`Cluster ${cid} marked Clean + Tidy + All Zipped`, () => {
+    return registerUndo(`Cluster ${cid} marked Clean + Tidy + Zipped`, () => {
       state.auditAisles = prevAudit;
       saveAuditState();
       renderAuditAll();
