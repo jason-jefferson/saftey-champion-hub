@@ -783,8 +783,8 @@
               <span class="px-2 py-0.5 rounded-lg bg-rose-50 text-rose-700 border border-rose-200">Dirty Floor: <span id="audit-stat-dirty">0</span></span>
               <span class="px-2 py-0.5 rounded-lg bg-sky-50 text-sky-700 border border-sky-200">Tidy Bags: <span id="audit-stat-tidy">0</span></span>
               <span class="px-2 py-0.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200">Not Tidy: <span id="audit-stat-messy">0</span></span>
-              <span class="px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200">All Zipped: <span id="audit-stat-all-zip">0</span></span>
-              <span class="px-2 py-0.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200">Partial: <span id="audit-stat-partial">0</span></span>
+              <span class="px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200">Zipped: <span id="audit-stat-all-zip">0</span></span>
+              <span class="px-2 py-0.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200">Some: <span id="audit-stat-partial">0</span></span>
               <span class="px-2 py-0.5 rounded-lg bg-rose-50 text-rose-700 border border-rose-200">Open: <span id="audit-stat-open">0</span></span>
             </div>
             <span id="audit-vs-last-pill" class="hidden px-2.5 py-0.5 rounded-lg text-[11px] font-extrabold border"></span>
@@ -890,10 +890,10 @@
               <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                 <span class="font-bold text-slate-700">Recent Shift Scores</span>
                 <div class="flex flex-wrap items-center gap-3 text-[10px] font-bold text-slate-500">
-                  <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>Overall</span>
-                  <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Clean</span>
-                  <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-teal-500"></span>Tidiness</span>
-                  <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>Zipping</span>
+                  <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span>Overall</span>
+                  <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>Clean</span>
+                  <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-purple-500"></span>Tidiness</span>
+                  <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>Zipping</span>
                   <span class="inline-flex items-center gap-1"><span class="w-3 border-t border-dashed border-emerald-500"></span>90% Goal</span>
                 </div>
               </div>
@@ -1371,14 +1371,19 @@
               </button>
             </div>
 
-            <div class="flex items-center justify-between gap-2 pt-0.5">
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
               <button id="btn-dock-stow-export" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-extrabold bg-amber-400 text-slate-950 hover:bg-amber-300 active:scale-95 transition">
                 <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" /></svg>
                 <span>Share / Export</span>
               </button>
-              <button id="btn-dock-scroll-top-stow" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 active:scale-95 transition">
-                <span>Top &uarr;</span>
-              </button>
+              <div class="flex items-center gap-1.5">
+                <button id="btn-dock-scroll-top-stow" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 active:scale-95 transition">
+                  <span>Top &uarr;</span>
+                </button>
+                <button id="btn-dock-scroll-bottom-stow" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 active:scale-95 transition">
+                  <span>Bottom &darr;</span>
+                </button>
+              </div>
             </div>
           </div>
 
@@ -1422,7 +1427,7 @@
             <div class="flex flex-wrap items-center gap-1 text-[10px] font-bold">
               <span class="px-1.5 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200">Dirty: <strong id="dock-audit-dirty">0</strong></span>
               <span class="px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200">Not Tidy: <strong id="dock-audit-messy">0</strong></span>
-              <span class="px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200">Partial: <strong id="dock-audit-partial">0</strong></span>
+              <span class="px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200">Some: <strong id="dock-audit-partial">0</strong></span>
               <span class="px-1.5 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200">Open: <strong id="dock-audit-open">0</strong></span>
             </div>
 
@@ -1440,21 +1445,26 @@
               </div>
             </div>
 
-            <div class="flex items-center justify-between gap-2 pt-0.5">
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
               <div class="flex items-center gap-1.5">
                 <button id="btn-dock-audit-save" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold bg-emerald-500 text-white hover:bg-emerald-400 active:scale-95 transition">Save Shift</button>
                 <button id="btn-dock-audit-export" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold bg-amber-400 text-slate-950 hover:bg-amber-300 active:scale-95 transition">Share / Export</button>
               </div>
-              <button id="btn-dock-scroll-top-audit" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 active:scale-95 transition">
-                <span>Top &uarr;</span>
-              </button>
+              <div class="flex items-center gap-1.5">
+                <button id="btn-dock-scroll-top-audit" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 active:scale-95 transition">
+                  <span>Top &uarr;</span>
+                </button>
+                <button id="btn-dock-scroll-bottom-audit" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 active:scale-95 transition">
+                  <span>Bottom &darr;</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
 
         <!-- COMPACT ALWAYS-VISIBLE BAR -->
-        <div class="px-2.5 sm:px-3 py-2 flex items-center justify-between gap-2">
-          <button id="btn-dock-toggle" type="button" aria-expanded="false" aria-controls="dock-expanded-panel" class="flex-1 min-w-0 flex items-center gap-2 text-left rounded-xl px-1.5 py-1 hover:bg-slate-100 active:scale-[0.99] transition">
+        <div class="px-2.5 sm:px-3 py-1.5 flex items-center justify-between gap-2">
+          <button id="btn-dock-toggle" type="button" aria-expanded="false" aria-controls="dock-expanded-panel" class="flex-1 min-w-0 min-h-[42px] flex items-center gap-2 text-left rounded-xl px-1.5 py-1 hover:bg-slate-100 active:scale-[0.99] transition">
             <!-- Stow Bar Summary -->
             <div id="dock-bar-stow" class="flex items-center gap-2 min-w-0 flex-wrap">
               <span id="dock-bar-stow-pct" class="px-2 py-0.5 rounded-lg text-xs font-extrabold bg-emerald-600 text-white shrink-0">0%</span>
@@ -1471,13 +1481,13 @@
           </button>
 
           <div class="flex items-center gap-1.5 shrink-0">
-            <button id="btn-dock-bar-quick-filter" type="button" aria-pressed="false" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200">
+            <button id="btn-dock-bar-quick-filter" type="button" aria-pressed="false" class="inline-flex items-center gap-1 min-h-[40px] px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200">
               <span id="dock-bar-quick-filter-label">Missing</span>
               <span id="dock-bar-quick-filter-count" class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-100 text-amber-900 leading-none">0</span>
             </button>
-            <button id="btn-dock-toggle-pill" type="button" aria-label="Toggle scorecard and filters preview" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold bg-slate-900 text-white hover:bg-slate-800 active:scale-95 transition">
+            <button id="btn-dock-toggle-pill" type="button" aria-expanded="false" aria-controls="dock-expanded-panel" aria-label="Toggle scorecard and filters preview" class="inline-flex items-center justify-center gap-1.5 min-h-[42px] min-w-[52px] px-3.5 sm:px-4 py-2 rounded-xl text-xs font-extrabold bg-slate-900 text-white hover:bg-slate-800 active:scale-95 transition">
               <span id="dock-toggle-label" class="hidden sm:inline">Preview</span>
-              <svg id="dock-chevron" class="w-3.5 h-3.5 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <svg id="dock-chevron" class="w-5 h-5 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 15.75l7.5-7.5 7.5 7.5" />
               </svg>
             </button>
